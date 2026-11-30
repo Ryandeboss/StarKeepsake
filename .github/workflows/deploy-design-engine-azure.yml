@@ -204,3 +204,5 @@ jobs:
             ' >/dev/null
             echo "Frame preset $PRESET astronomy geometry passed"
           done
+
+# 2026-11-30: owner-authorized redeployment after subscription reactivation.

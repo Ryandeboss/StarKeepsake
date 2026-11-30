@@ -356,3 +356,5 @@ jobs:
             echo "Expected unsupported media type to be rejected with HTTP 400; received $INVALID_STATUS"
             exit 1
           }
+
+# 2026-11-30: owner-authorized redeployment after subscription reactivation.
