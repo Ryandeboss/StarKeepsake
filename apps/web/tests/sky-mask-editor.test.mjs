@@ -5,6 +5,7 @@ import {
   fillMaskPolygon, getAlpha, composeSkyCutout, maskWorkingDimensions,
   decontaminateWhiteFringe, refineThinBranchFringes,
   fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon, darkenReflections,
+  emptySubjectMask,encodeSubjectMask,decodeSubjectMask,paintSubjectLine,fillSubjectPolygon,applySubjectProtection,subjectMaskFromSegmentation,
 } from '../src/skyMaskMath.ts'
 import { maskWhiteSkyPixels } from '../src/skyCutout.ts'
 
@@ -378,4 +379,42 @@ test('reflection darkness reduces water highlights around a bounded lower-center
   assert.deepEqual(getAlpha(full),mask)
   assert.deepEqual(original,untouched)
   assert.deepEqual(darkenReflections(original,new Uint8ClampedArray(mask.length).fill(255),width,height,100),original)
+})
+
+test('subject brush and lasso are independent of sky alpha and can protect off-center subjects',()=>{
+  const width=100,height=100,mask=emptySubjectMask(width,height)
+  paintSubjectLine(mask,width,height,{x:15,y:60},{x:15,y:80},6,true)
+  fillSubjectPolygon(mask,width,height,[{x:70,y:55},{x:85,y:55},{x:85,y:85},{x:70,y:85}],true)
+  assert.equal(mask.data[70*width+15],255)
+  assert.equal(mask.data[70*width+77],255)
+  assert.equal(mask.data[70*width+50],0)
+  paintSubjectLine(mask,width,height,{x:15,y:70},{x:15,y:70},3,false)
+  assert.equal(mask.data[70*width+15],0)
+  const alpha=new Uint8ClampedArray(width*height).fill(255)
+  alpha[70*width+77]=0
+  const base=new Uint8ClampedArray(width*height*4).fill(200)
+  const toned=new Uint8ClampedArray(base).fill(40)
+  for(let i=0;i<alpha.length;i++){base[i*4+3]=alpha[i];toned[i*4+3]=alpha[i]}
+  const out=applySubjectProtection(base,toned,alpha,width,height,mask)
+  assert.equal(out[(69*width+77)*4],200)
+  assert.equal(out[(70*width+50)*4],40)
+  assert.equal(out[(70*width+77)*4],40)
+  assert.deepEqual(getAlpha(out),alpha)
+  assert.equal(toned[(69*width+77)*4],40)
+  assert.notDeepEqual(applySubjectProtection(base,toned,alpha,width,height,mask,true),out)
+})
+test('subject mask packing is lossless within bounded edit grid and preferences budget',()=>{
+  const mask=emptySubjectMask(2600,2600)
+  mask.data[123]=255;mask.data[mask.data.length-1]=255
+  const encoded=encodeSubjectMask(mask)
+  assert.ok(encoded.length<24600)
+  assert.deepEqual(decodeSubjectMask(encoded,2600,2600),mask)
+  assert.equal(encodeSubjectMask(decodeSubjectMask('invalid',2600,2600)),'')
+  assert.equal(encodeSubjectMask(decodeSubjectMask(encoded,100,200)),'')
+})
+test('local semantic mask selects people and animals but not sky or water',()=>{
+  const seg={width:4,height:1,legend:{person:[1,2,3],animal:[4,5,6],sky:[7,8,9],water:[10,11,12]},
+    segmentationMap:new Uint8ClampedArray([1,2,3,255,4,5,6,255,7,8,9,255,10,11,12,255])}
+  const mask=subjectMaskFromSegmentation(seg,4,1)
+  assert.deepEqual([...mask.data],[255,255,0,0])
 })

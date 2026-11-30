@@ -6,8 +6,10 @@ import {
   getAlpha, maskWorkingDimensions, paintAlphaLine,
   appendFreehandPoint, isUsableFreehandArea, pointInMaskPolygon,
   fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon, darkenReflections,
+  emptySubjectMask, encodeSubjectMask, decodeSubjectMask, paintSubjectLine, fillSubjectPolygon, applySubjectProtection,
 } from '../skyMaskMath'
-import type { MaskPoint } from '../skyMaskMath'
+import type { MaskPoint, SubjectMask } from '../skyMaskMath'
+import { detectWorkshopSubjects } from '../skyBlend'
 import { resampleSkyAlpha } from '../skyWorkshopMath'
 import type { SkyAlphaMask } from '../skyWorkshopMath'
 import { smartRectangleCleanup } from '../skyWorkshopMask'
@@ -15,23 +17,24 @@ import type { ChapterIndex } from '../workshopNavigation'
 import './SkyMaskEditor.css'
 
 type Tool = 'smart' | 'brush' | 'polygon' | 'pan'
-type Preview = 'overlay' | 'cutout' | 'night'
+type Preview = 'overlay' | 'cutout' | 'night' | 'protection'
 type Props = {
   file: File
   initialMask?: Uint8ClampedArray | null
   initialDarkness?: number
   initialReflection?: number
   initialProtectCenter?: boolean
+  initialSubjectMask?: string
   detectedMask?: SkyAlphaMask | null
   showPolishGuide?: boolean
   onDismissPolishGuide?: () => void
-  onApply: (png: Blob, alpha: Uint8ClampedArray, darkness:number, reflection:number, protectCenter:boolean) => void
+  onApply: (png: Blob, alpha: Uint8ClampedArray, darkness:number, reflection:number, protectCenter:boolean, subjectMask:string) => void
   onClose: () => void
   onChapterNavigate?: (chapter: ChapterIndex) => void
   chapterNotice?: string | null
 }
 type LoadedPhoto = { width: number; height: number }
-type HistoryEntry={mask:Uint8ClampedArray;darkness:number;reflection:number;protectCenter:boolean}
+type HistoryEntry={mask:Uint8ClampedArray;darkness:number;reflection:number;protectCenter:boolean;subject:SubjectMask|null}
 type ViewAnchor={x:number;y:number;clientX:number;clientY:number}
 type TouchPoint={x:number;y:number}
 type Pinch={distance:number;zoom:number;anchor:ViewAnchor}
@@ -40,7 +43,7 @@ const MAX_HISTORY = 12
 
 /** Photo and its undo history stay in this browser tab; no upload or image service. */
 export function SkyMaskEditor({
-  file, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=true, detectedMask, showPolishGuide = false,
+  file, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=false, initialSubjectMask='', detectedMask, showPolishGuide = false,
   onDismissPolishGuide, onApply, onClose, onChapterNavigate, chapterNotice,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -55,6 +58,9 @@ export function SkyMaskEditor({
   const darknessRef=useRef(clampHorizonDarkness(initialDarkness))
   const reflectionRef=useRef(clampHorizonDarkness(initialReflection))
   const protectCenterRef=useRef(initialProtectCenter)
+  const subjectRef=useRef<SubjectMask|null>(null)
+  const aiVersion=useRef(0)
+  const aiBusyRef=useRef(false)
   const darknessGesture=useRef(false)
   const darknessRecorded=useRef(false)
   const viewport=useRef<HTMLDivElement>(null)
@@ -81,6 +87,9 @@ export function SkyMaskEditor({
   const [darkness,setDarkness]=useState(clampHorizonDarkness(initialDarkness))
   const [reflection,setReflection]=useState(clampHorizonDarkness(initialReflection))
   const [protectCenter,setProtectCenter]=useState(initialProtectCenter)
+  const [editProtection,setEditProtection]=useState(false)
+  const [aiBusy,setAiBusy]=useState(false)
+  const [protectionRevision,setProtectionRevision]=useState(0)
   const zoom=view.zoom
   const fit=loaded?fitMaskView(loaded.width,loaded.height,viewportSize.width,viewportSize.height):null
   const imageWidth=fit?fit.width*zoom:undefined
@@ -127,7 +136,8 @@ export function SkyMaskEditor({
         darknessRef.current=clampHorizonDarkness(initialDarkness)
         setDarkness(darknessRef.current)
         reflectionRef.current=clampHorizonDarkness(initialReflection);setReflection(reflectionRef.current)
-        protectCenterRef.current=initialProtectCenter;setProtectCenter(initialProtectCenter)
+        subjectRef.current=decodeSubjectMask(initialSubjectMask,width,height)
+        protectCenterRef.current=initialProtectCenter&&!initialSubjectMask;setProtectCenter(protectCenterRef.current)
         setUndoCount(0);setRedoCount(0)
         if (!cancelled) setLoaded({ width, height })
       } catch (cause) {
@@ -139,12 +149,13 @@ export function SkyMaskEditor({
     void load()
     return () => {
       cancelled = true
+      aiVersion.current++;aiBusyRef.current=false
       document.body.style.overflow = oldOverflow
       if (redrawFrame.current !== null) {
         cancelAnimationFrame(redrawFrame.current);redrawFrame.current=null
       }
     }
-  }, [file, initialMask, initialDarkness, initialReflection, initialProtectCenter, detectedMask])
+  }, [file, initialMask, initialDarkness, initialReflection, initialProtectCenter, initialSubjectMask, detectedMask])
 
   const draw = useCallback(() => {
     const original = photo.current
@@ -160,8 +171,8 @@ export function SkyMaskEditor({
     }
     const output = ctx.createImageData(loaded.width, loaded.height)
     if (preview === 'overlay') {
-      const toned=darkenReflections(darkenHorizon(original,mask,loaded.width,loaded.height,darknessRef.current),
-        mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current)
+      const toned=applySubjectProtection(original,darkenReflections(darkenHorizon(original,mask,loaded.width,loaded.height,darknessRef.current),
+        mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current),mask,loaded.width,loaded.height,subjectRef.current)
       for (let i=0; i<mask.length; i++) {
         const j=i*4
         const hidden = 1 - mask[i] / 255
@@ -171,8 +182,10 @@ export function SkyMaskEditor({
         output.data[j+3] = 255
       }
     } else {
-      output.data.set(darkenReflections(darkenHorizon(composeSkyCutout(original, auto, mask, loaded.width, loaded.height),
-        mask,loaded.width,loaded.height,darknessRef.current),mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current))
+      const base=composeSkyCutout(original,auto,mask,loaded.width,loaded.height)
+      const toned=darkenReflections(darkenHorizon(base,mask,loaded.width,loaded.height,darknessRef.current),
+        mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current)
+      output.data.set(applySubjectProtection(base,toned,mask,loaded.width,loaded.height,subjectRef.current,preview==='protection'))
     }
     ctx.putImageData(output, 0, 0)
   }, [loaded, preview])
@@ -183,7 +196,7 @@ export function SkyMaskEditor({
       cancelAnimationFrame(redrawFrame.current);redrawFrame.current=null
     }
     draw()
-  }, [draw])
+  }, [draw,protectionRevision])
   useLayoutEffect(()=>{
     const el=viewport.current
     if(!el)return
@@ -241,24 +254,29 @@ export function SkyMaskEditor({
     })
   }
 
+  function copySubject():SubjectMask|null{
+    const p=subjectRef.current
+    return p?{width:p.width,height:p.height,data:new Uint8ClampedArray(p.data)}:null
+  }
   function saveHistory() {
     if (!alpha.current) return
-    past.current.push({mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
+    past.current.push({mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current,subject:copySubject()})
     if (past.current.length > MAX_HISTORY) past.current.shift()
     future.current = []
     setUndoCount(past.current.length)
     setRedoCount(0)
   }
   function undo() {
-    if(saving||suppressTouchEdits.current)return
+    if(saving||aiBusyRef.current||suppressTouchEdits.current)return
     pointerCancel()
     const previous = past.current.pop()
     if (!previous || !alpha.current) return
-    future.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
+    future.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current,subject:copySubject()})
     alpha.current = previous.mask
     darknessRef.current=previous.darkness;setDarkness(previous.darkness)
     reflectionRef.current=previous.reflection;setReflection(previous.reflection)
     protectCenterRef.current=previous.protectCenter;setProtectCenter(previous.protectCenter)
+    subjectRef.current=previous.subject
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
@@ -266,15 +284,16 @@ export function SkyMaskEditor({
     scheduleDraw()
   }
   function redo() {
-    if(saving||suppressTouchEdits.current)return
+    if(saving||aiBusyRef.current||suppressTouchEdits.current)return
     pointerCancel()
     const next = future.current.pop()
     if (!next || !alpha.current) return
-    past.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
+    past.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current,subject:copySubject()})
     alpha.current = next.mask
     darknessRef.current=next.darkness;setDarkness(next.darkness)
     reflectionRef.current=next.reflection;setReflection(next.reflection)
     protectCenterRef.current=next.protectCenter;setProtectCenter(next.protectCenter)
+    subjectRef.current=next.subject
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
@@ -284,7 +303,7 @@ export function SkyMaskEditor({
 
   function changeDarkness(value:number){
     const next=clampHorizonDarkness(value)
-    if(saving||next===darknessRef.current)return
+    if(saving||aiBusyRef.current||next===darknessRef.current)return
     if(!darknessGesture.current||!darknessRecorded.current){
       saveHistory()
       darknessRecorded.current=true
@@ -295,18 +314,67 @@ export function SkyMaskEditor({
   }
   function changeReflection(value:number){
     const next=clampHorizonDarkness(value)
-    if(saving||next===reflectionRef.current)return
+    if(saving||aiBusyRef.current||next===reflectionRef.current)return
     if(!darknessGesture.current||!darknessRecorded.current){
       saveHistory();darknessRecorded.current=true
     }
     reflectionRef.current=next;setReflection(next)
     scheduleDraw()
   }
-  function toggleCenterProtection(value:boolean){
-    if(saving||value===protectCenterRef.current)return
-    saveHistory()
-    protectCenterRef.current=value;setProtectCenter(value)
-    setPreview('night');scheduleDraw()
+  function disableLegacyProtection(){
+    protectCenterRef.current=false;setProtectCenter(false)
+  }
+  function enterProtection(value:boolean){
+    pointerCancel()
+    setEditProtection(value);setTool(value?'brush':'smart')
+    if(!value)setBrushSize(size=>Math.min(120,size))
+    setOperation(value?'restore':'remove')
+    setVertices([]);setTraceReady(false)
+    setPreview(value?'protection':'overlay')
+    onDismissPolishGuide?.()
+    setMessage(value?'Green areas are protected from both darkness adjustments. Paint or trace any subject.':'Edit the sky mask to choose where stars can appear.')
+  }
+  async function detectSubjects(){
+    if(!loaded||saving||aiBusyRef.current)return
+    const version=++aiVersion.current
+    pointerCancel();setVertices([]);setTraceReady(false)
+    aiBusyRef.current=true;setAiBusy(true);setPreview('protection')
+    setMessage('Finding people and animals locally in your browser…')
+    try{
+      const found=await detectWorkshopSubjects(file,loaded.width,loaded.height)
+      if(version!==aiVersion.current)return
+      if(!found.data.some(Boolean)){
+        setMessage('No people or animals were found. Use the protection brush or lasso.')
+        return
+      }
+      saveHistory()
+      // Add AI selection without discarding hand-painted protection.
+      const existing=subjectRef.current
+      if(existing&&existing.data.length===found.data.length)
+        for(let i=0;i<found.data.length;i++)found.data[i]=Math.max(found.data[i],existing.data[i])
+      subjectRef.current=found;disableLegacyProtection()
+      setProtectionRevision(v=>v+1)
+      setMessage('AI selection added. Check the green outline, then refine with brush or lasso.')
+    }catch{
+      if(version===aiVersion.current)setMessage('AI detection could not run. Use the brush or lasso instead.')
+    }finally{
+      if(version===aiVersion.current){aiBusyRef.current=false;setAiBusy(false)}
+    }
+  }
+  function clearProtection(){
+    if(!loaded||saving||aiBusyRef.current)return
+    saveHistory();disableLegacyProtection()
+    subjectRef.current=emptySubjectMask(loaded.width,loaded.height)
+    setMessage('Subject protection cleared. Undo is available.');scheduleDraw()
+  }
+  function paintEdit(a:MaskPoint,b:MaskPoint){
+    if(!loaded||!alpha.current||!photo.current)return
+    if(editProtection){
+      if(!subjectRef.current)return
+      disableLegacyProtection()
+      paintSubjectLine(subjectRef.current,loaded.width,loaded.height,a,b,brushSize/2,operation==='restore')
+    }else paintAlphaLine(alpha.current,photo.current,loaded.width,loaded.height,
+      a.x,a.y,b.x,b.y,brushSize/2,operation==='restore')
   }
   // Listen while the modal is open, including after a canvas click or focus
   // moves to the body. Do not steal native undo from editable text fields.
@@ -336,13 +404,13 @@ export function SkyMaskEditor({
   }
 
   function pointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || !loaded || !alpha.current || !photo.current || saving) return
+    if (event.button !== 0 || !loaded || !alpha.current || !photo.current || saving || aiBusyRef.current) return
     event.preventDefault()
     onDismissPolishGuide?.()
     if(event.pointerType==='touch'){
       event.currentTarget.setPointerCapture(event.pointerId)
       if(!touchPoints.current.size){
-        touchBackup.current={entry:{mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current},
+        touchBackup.current={entry:{mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current,subject:copySubject()},
           past:[...past.current],future:[...future.current],vertices:[...vertices],traceReady}
       }
       touchPoints.current.set(event.pointerId,{x:event.clientX,y:event.clientY})
@@ -357,6 +425,7 @@ export function SkyMaskEditor({
             setDarkness(backup.entry.darkness)
             reflectionRef.current=backup.entry.reflection;setReflection(backup.entry.reflection)
             protectCenterRef.current=backup.entry.protectCenter;setProtectCenter(backup.entry.protectCenter)
+            subjectRef.current=backup.entry.subject
             past.current=backup.past;future.current=backup.future
             setUndoCount(past.current.length);setRedoCount(future.current.length)
             setVertices(backup.vertices);setTraceReady(backup.traceReady)
@@ -377,6 +446,7 @@ export function SkyMaskEditor({
         left:viewport.current.scrollLeft,top:viewport.current.scrollTop}
       return
     }
+    if(editProtection)setPreview('protection')
     const p=position(event)
     if(tool==='polygon'){
       if(traceReady && pointInMaskPolygon(p,vertices)){
@@ -400,15 +470,14 @@ export function SkyMaskEditor({
     painting.current=true
     brushPointer.current=event.pointerId
     lastPointer.current=p
-    paintAlphaLine(alpha.current,photo.current,loaded.width,loaded.height,
-      p.x,p.y,p.x,p.y,brushSize/2,operation==='restore')
-    setMessage(operation==='restore'
+    paintEdit(p,p)
+    setMessage(editProtection?(operation==='restore'?'Painting protected areas.':'Erasing protection.'):operation==='restore'
       ? 'Keeping the brushed area in your original photograph. Drag over faces, trees, or objects to protect them.'
       : 'Painting this area into the night sky. Stars can appear wherever you clear the photograph.')
     scheduleDraw()
   }
   function pointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if(!loaded||saving)return
+    if(!loaded||saving||aiBusyRef.current)return
     if(event.pointerType==='touch'&&touchPoints.current.has(event.pointerId)){
       touchPoints.current.set(event.pointerId,{x:event.clientX,y:event.clientY})
       if(suppressTouchEdits.current){
@@ -449,8 +518,7 @@ export function SkyMaskEditor({
     }
     if(!painting.current||brushPointer.current!==event.pointerId||
        !alpha.current||!photo.current||!lastPointer.current)return
-    paintAlphaLine(alpha.current,photo.current,loaded.width,loaded.height,
-      lastPointer.current.x,lastPointer.current.y,p.x,p.y,brushSize/2,operation==='restore')
+    paintEdit(lastPointer.current,p)
     lastPointer.current=p
     scheduleDraw()
   }
@@ -467,7 +535,7 @@ export function SkyMaskEditor({
   function pointerEnd(event:ReactPointerEvent<HTMLCanvasElement>) {
     if(finishTouch(event))return
     if(pan.current?.id===event.pointerId){pan.current=null;return}
-    if(saving)return
+    if(saving||aiBusyRef.current)return
     const trace=freehandDrag.current
     if(tool==='polygon' && trace && trace.pointerId===event.pointerId){
       freehandDrag.current=null
@@ -475,7 +543,7 @@ export function SkyMaskEditor({
       if(isUsableFreehandArea(outline)){
         setVertices(outline)
         setTraceReady(true)
-        setMessage('Outline closed. Select Add to sky or Keep as photo, then click inside the outline or use a button below.')
+        setMessage(editProtection?'Outline closed. Choose Protect area or Remove protection.':'Outline closed. Select Add to sky or Keep as photo, then click inside the outline or use a button below.')
       }else{
         setVertices([])
         setTraceReady(false)
@@ -510,9 +578,7 @@ export function SkyMaskEditor({
     if(tool==='brush'&&painting.current&&brushPointer.current===event.pointerId&&
        loaded&&alpha.current&&photo.current&&lastPointer.current){
       const finalPoint=position(event)
-      paintAlphaLine(alpha.current,photo.current,loaded.width,loaded.height,
-        lastPointer.current.x,lastPointer.current.y,finalPoint.x,finalPoint.y,
-        brushSize/2,operation==='restore')
+      paintEdit(lastPointer.current,finalPoint)
       scheduleDraw()
     }
     painting.current=false
@@ -537,8 +603,15 @@ export function SkyMaskEditor({
     setBrushCursor(null)
   }
   function applyPolygon(restore=operation==='restore') {
-    if (!loaded || !alpha.current || !photo.current || !traceReady || !isUsableFreehandArea(vertices)) return
+    if (saving||aiBusyRef.current||!loaded || !alpha.current || !photo.current || !traceReady || !isUsableFreehandArea(vertices)) return
     saveHistory()
+    if(editProtection){
+      if(!subjectRef.current)return
+      disableLegacyProtection()
+      const changed=fillSubjectPolygon(subjectRef.current,loaded.width,loaded.height,vertices,restore)
+      setMessage(changed?'Protection updated. Undo is available.':'No protection changed.')
+      setVertices([]);setTraceReady(false);scheduleDraw();return
+    }
     const changed = fillMaskPolygon(alpha.current, photo.current, loaded.width, loaded.height, vertices, restore)
     setMessage(changed
       ? `${changed.toLocaleString()} pixels ${restore?'kept in the original photograph':'added to the night sky'} inside your hand-traced selection. Undo is available.`
@@ -548,7 +621,7 @@ export function SkyMaskEditor({
     scheduleDraw()
   }
   function resetMask() {
-    if (!automatic.current || !alpha.current) return
+    if (saving||aiBusyRef.current||!automatic.current || !alpha.current) return
     saveHistory()
     alpha.current = new Uint8ClampedArray(initialAlpha.current ?? getAlpha(automatic.current))
     setVertices([])
@@ -557,19 +630,20 @@ export function SkyMaskEditor({
     scheduleDraw()
   }
   function restoreOriginal() {
-    if (!photo.current || !alpha.current) return
+    if (saving||aiBusyRef.current||!photo.current || !alpha.current) return
     saveHistory()
     alpha.current = getAlpha(photo.current)
     darknessRef.current=0;setDarkness(0)
     reflectionRef.current=0;setReflection(0)
-    protectCenterRef.current=true;setProtectCenter(true)
+    disableLegacyProtection()
+    if(loaded)subjectRef.current=emptySubjectMask(loaded.width,loaded.height)
     setVertices([])
     setTraceReady(false)
     setMessage('All of your original photo is visible again. Add chosen spots to the sky when ready.')
     scheduleDraw()
   }
   async function exportImage() {
-    if (!loaded || !photo.current || !automatic.current || !alpha.current || saving) return
+    if (!loaded || !photo.current || !automatic.current || !alpha.current || saving || aiBusyRef.current) return
     setSaving(true)
     setError('')
     try {
@@ -581,13 +655,16 @@ export function SkyMaskEditor({
       const pixels = ctx.createImageData(loaded.width, loaded.height)
       const mask=new Uint8ClampedArray(alpha.current),strength=darknessRef.current
       const reflectionStrength=reflectionRef.current,protect=protectCenterRef.current
-      pixels.data.set(darkenReflections(darkenHorizon(composeSkyCutout(photo.current, automatic.current, mask, loaded.width, loaded.height),
-        mask,loaded.width,loaded.height,strength),mask,loaded.width,loaded.height,reflectionStrength,protect))
+      const subject=copySubject(),subjectEncoded=subject?encodeSubjectMask(subject):''
+      const base=composeSkyCutout(photo.current,automatic.current,mask,loaded.width,loaded.height)
+      const toned=darkenReflections(darkenHorizon(base,mask,loaded.width,loaded.height,strength),
+        mask,loaded.width,loaded.height,reflectionStrength,protect)
+      pixels.data.set(applySubjectProtection(base,toned,mask,loaded.width,loaded.height,subject))
       ctx.putImageData(pixels, 0, 0)
       const blob = await new Promise<Blob>((resolve, reject) => {
         output.toBlob(value => value ? resolve(value) : reject(new Error('PNG export failed.')), 'image/png')
       })
-      onApply(blob, mask, strength, reflectionStrength, protect)
+      onApply(blob, mask, strength, reflectionStrength, protect, subjectEncoded)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not apply this mask.')
     } finally {
@@ -619,7 +696,7 @@ export function SkyMaskEditor({
         <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor">✕</button>
       </header>
       <div className="sky-mask-intro" role="status">
-        {tool==='smart'
+        {editProtection?'Subject protection — green means protected from both darkness adjustments. Use brush, lasso or local AI.':tool==='smart'
           ? '01 · Sky Spot Finder — click a likely sky pocket or drag a rectangle. The color-aware cleanup favors sky and leaves darker branches intact.'
           : tool==='brush'
             ? '02 · Manual Sky Brush — select Add to sky or Keep in photo, then click and drag to paint exactly where you want, even across dark trees, buildings or faces. The brush follows your choice, not AI detection.'
@@ -627,29 +704,38 @@ export function SkyMaskEditor({
       </div>
       <div className="sky-mask-tools" aria-label="Sky mask editing tools"
         onPointerDown={onDismissPolishGuide}>
+        <div className="sky-mask-tool-buttons sky-mask-edit-mode" role="group" aria-label="Choose mask to edit">
+          <button type="button" disabled={aiBusy||saving} aria-pressed={!editProtection} className={!editProtection?'active':''} onClick={()=>enterProtection(false)}>Sky cleanup</button>
+          <button type="button" disabled={aiBusy||saving} aria-pressed={editProtection} className={editProtection?'active':''} onClick={()=>enterProtection(true)}>Subject protection</button>
+        </div>
+        {editProtection&&<div className="sky-mask-tool-buttons sky-mask-subject-actions">
+          <button type="button" disabled={!loaded||aiBusy||saving} onClick={()=>{void detectSubjects()}}>{aiBusy?'Detecting…':'✦ AI detect people & animals'}</button>
+          <button type="button" disabled={!loaded||aiBusy||saving} onClick={clearProtection}>Clear protection</button>
+          {protectCenter&&<small>Older centered protection is active until you paint, detect or clear.</small>}
+        </div>}
         <div className="sky-mask-tool-buttons" role="group" aria-label="Choose editing tool">
-          {(['smart','brush','polygon','pan'] as const).map(item =>
-            <button key={item} type="button" aria-pressed={tool === item} className={tool === item ? 'active' : ''}
-              onClick={() => { setTool(item); setVertices([]);setTraceReady(false);
+          {(['smart','brush','polygon','pan'] as const).filter(item=>!editProtection||item!=='smart').map(item =>
+            <button key={item} type="button" disabled={aiBusy||saving} aria-pressed={tool === item} className={tool === item ? 'active' : ''}
+              onClick={() => { setTool(item);setBrushSize(size=>!editProtection?Math.min(120,size):size); setVertices([]);setTraceReady(false);
                 setDragBox(null);setBrushCursor(null);freehandDrag.current=null }}>
-              {item === 'smart' ? '✦ Sky Spot Finder' : item === 'brush' ? '◉ Manual Sky Brush' : item==='polygon'?'⬡ Freehand Lasso':'✥ Pan'}
+              {item === 'smart' ? '✦ Sky Spot Finder' : item === 'brush' ? (editProtection?'◉ Protection brush':'◉ Manual Sky Brush') : item==='polygon'?'⬡ Freehand Lasso':'✥ Pan'}
             </button>)}
         </div>
         <div className="sky-mask-edit-row">
-          <div className="sky-mask-tool-buttons sky-mask-actions" role="group" aria-label="Choose whether editing adds sky or keeps the original photo">
+          <div className="sky-mask-tool-buttons sky-mask-actions" role="group" aria-label={editProtection?"Choose protection or eraser":"Choose whether editing adds sky or keeps the original photo"}>
             <button type="button" className={operation==='remove'?'active':''}
-              aria-pressed={operation==='remove'} onClick={()=>setOperation('remove')}>✦ Add to sky</button>
+              aria-pressed={operation==='remove'} onClick={()=>setOperation('remove')}>{editProtection?'− Remove protection':'✦ Add to sky'}</button>
             <button type="button" className={operation==='restore'?'active':''}
-              aria-pressed={operation==='restore'} onClick={()=>setOperation('restore')}>◎ Keep in photo</button>
+              aria-pressed={operation==='restore'} onClick={()=>setOperation('restore')}>{editProtection?'+ Protect area':'◎ Keep in photo'}</button>
           </div>
           <div className="sky-mask-tool-buttons sky-mask-quick-history" role="group" aria-label="Undo, redo, and restore photo mask">
-            <button type="button" disabled={!undoCount} title="Undo last edit (Ctrl/Cmd+Z)"
+            <button type="button" disabled={!undoCount||aiBusy||saving} title="Undo last edit (Ctrl/Cmd+Z)"
               onClick={undo}>↶ Undo</button>
-            <button type="button" disabled={!redoCount} title="Redo last edit (Ctrl/Cmd+Shift+Z)"
+            <button type="button" disabled={!redoCount||aiBusy||saving} title="Redo last edit (Ctrl/Cmd+Shift+Z)"
               onClick={redo}>↷ Redo</button>
-            <button type="button" disabled={!loaded} title="Reapply the original automatically detected sky"
+            <button type="button" disabled={!loaded||aiBusy||saving} title="Reapply the original automatically detected sky"
               onClick={resetMask}>Reset AI</button>
-            <button type="button" disabled={!loaded} title="Show every part of the original photograph"
+            <button type="button" disabled={!loaded||aiBusy||saving} title="Show every part of the original photograph"
               onClick={restoreOriginal}>Restore original</button>
           </div>
         </div>
@@ -662,25 +748,25 @@ export function SkyMaskEditor({
             onChange={event => setContiguous(event.target.checked)}/> Connected pixels only</label>
         </>}
         {tool === 'brush' && <div className="sky-mask-brush-settings">
-          <label htmlFor="sky-brush-size">Manual brush diameter <strong>{brushSize} px</strong></label>
-          <input id="sky-brush-size" type="range" min="3" max="120" value={brushSize}
+          <label htmlFor="sky-brush-size">{editProtection?'Protection brush diameter':'Manual brush diameter'} <strong>{brushSize} px</strong></label>
+          <input id="sky-brush-size" type="range" min="3" max={editProtection?Math.max(120,Math.round((loaded?.width??1200)*.25)):120} value={brushSize}
             onChange={event => setBrushSize(Number(event.target.value))}/>
-          <small>{operation==='remove'?'Paint anywhere to replace those pixels with stars.':'Paint anywhere to protect or restore the original photo.'}</small>
+          <small>{editProtection?(operation==='restore'?'Paint over areas to keep their original brightness.':'Erase protection without removing photo pixels.'):operation==='remove'?'Paint anywhere to replace those pixels with stars.':'Paint anywhere to protect or restore the original photo.'}</small>
         </div>}
         {tool === 'polygon' && <div className="sky-mask-polygon-buttons">
           <span>{traceReady?'Outline ready':freehandDrag.current?'Drawing outline…':'Hold and trace a closed loop'}</span>
-          <button type="button" disabled={!traceReady} onClick={()=>applyPolygon(false)}>✦ Add traced area to sky</button>
-          <button type="button" disabled={!traceReady} onClick={()=>applyPolygon(true)}>◎ Keep traced area in photo</button>
+          <button type="button" disabled={!traceReady} onClick={()=>applyPolygon(false)}>{editProtection?'− Remove protection inside outline':'✦ Add traced area to sky'}</button>
+          <button type="button" disabled={!traceReady} onClick={()=>applyPolygon(true)}>{editProtection?'+ Protect outlined area':'◎ Keep traced area in photo'}</button>
           <button type="button" disabled={!vertices.length}
             onClick={() => {setVertices([]);setTraceReady(false)}}>Clear outline</button>
         </div>}
       </div>
       <div className="sky-mask-workspace">
         <div className="sky-mask-preview-switch" role="group" aria-label="Mask preview mode">
-          {(['overlay','cutout','night'] as const).map(item =>
-            <button key={item} type="button" aria-pressed={preview === item}
+          {(['overlay','cutout','night','protection'] as const).map(item =>
+            <button key={item} type="button" aria-pressed={preview === item} disabled={aiBusy}
               onClick={() => setPreview(item)} className={preview === item ? 'active' : ''}>
-              {item === 'overlay' ? 'Mask overlay' : item === 'cutout' ? 'Transparency' : 'Night preview'}
+              {item === 'overlay' ? 'Mask overlay' : item === 'cutout' ? 'Transparency' : item==='protection'?'Protection overlay':'Night preview'}
             </button>)}
           <div className="sky-mask-zoom" role="group" aria-label="Photo zoom">
             <button type="button" aria-label="Zoom out" disabled={zoom<=.5} onClick={()=>zoomBy(1/1.25)}>−</button>
@@ -691,7 +777,7 @@ export function SkyMaskEditor({
         </div>
         <div className="sky-mask-view-controls">
           <label className="sky-mask-horizon-tone">Horizon darkness
-            <input type="range" min="0" max="100" value={darkness} disabled={!loaded||saving}
+            <input type="range" min="0" max="100" value={darkness} disabled={!loaded||saving||aiBusy}
               onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
               onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
               onPointerCancel={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
@@ -701,7 +787,7 @@ export function SkyMaskEditor({
           </label>
           <div className="sky-mask-reflection-controls">
             <label className="sky-mask-horizon-tone">Reflection darkness
-              <input type="range" min="0" max="100" value={reflection} disabled={!loaded||saving}
+              <input type="range" min="0" max="100" value={reflection} disabled={!loaded||saving||aiBusy}
                 onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
                 onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
                 onPointerCancel={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
@@ -709,33 +795,30 @@ export function SkyMaskEditor({
                 onChange={event=>{setPreview('night');changeReflection(Number(event.target.value))}}/>
               <output>{reflection}%</output>
             </label>
-            <label className="sky-mask-protect-center" title="Softly protects the likely lower-center subject area, not the whole center of the photo">
-              <input type="checkbox" checked={protectCenter} disabled={!loaded||saving||reflection===0}
-                onChange={event=>toggleCenterProtection(event.target.checked)}/> Protect centered subject
-            </label>
+
           </div>
-          <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Subject protection softly preserves the lower-center area; it does not detect people automatically. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
+          <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Use Subject protection to preserve selected people or objects. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
         </div>
         <div ref={viewport} className="sky-mask-canvas-scroll">
         <div className="sky-mask-canvas-stage" style={{width:Math.max(viewportSize.width,(imageWidth??0)+2),
           height:Math.max(viewportSize.height,(imageHeight??0)+2)}}>
-        <div className={`sky-mask-canvas-shell sky-mask-${preview}${tool==='pan'?' is-panning':''}`}
+        <div className={`sky-mask-canvas-shell sky-mask-${preview==='protection'?'night':preview}${tool==='pan'?' is-panning':''}`}
           style={{ width:imageWidth??'100%' }}>
           {loaded ? <>
             <canvas ref={canvas} width={loaded.width} height={loaded.height}
-              aria-label="Photo sky editor. Sky Spot Finder: click or drag a rectangle. Manual Sky Brush: paint any pixels to add to sky or keep in photograph. Freehand Lasso: draw an outline. Pinch or Ctrl plus scroll to zoom; Pan moves without editing."
+              aria-label={editProtection?'Subject protection editor. Brush or lasso to protect brightness, without editing the sky. Pinch or Ctrl plus scroll to zoom.':'Photo sky editor. Sky Spot Finder: click or drag a rectangle. Manual Sky Brush: paint any pixels to add to sky or keep in photograph. Freehand Lasso: draw an outline. Pinch or Ctrl plus scroll to zoom; Pan moves without editing.'}
               onPointerDown={pointerDown} onPointerMove={pointerMove}
               onPointerUp={pointerEnd} onPointerCancel={pointerCancel}
               onPointerLeave={()=>{if(!painting.current)setBrushCursor(null)}}
               onLostPointerCapture={pointerCancel}/>
             {dragBox && <div className="sky-mask-smart-rect" style={dragBox} aria-hidden="true"/>}
             {tool==='brush'&&brushCursor&&loaded&&<div
-              className={`sky-mask-brush-cursor ${operation==='remove'?'is-sky':'is-photo'}`}
+              className={`sky-mask-brush-cursor ${editProtection?(operation==='restore'?'is-protection':'is-photo'):operation==='remove'?'is-sky':'is-photo'}`}
               style={{left:`${brushCursor.x/loaded.width*100}%`,
                 top:`${brushCursor.y/loaded.height*100}%`,
                 width:`${brushSize/loaded.width*100}%`}}
               aria-hidden="true"/>}
-            {showPolishGuide && tool==='smart' && !dragBox && <div
+            {showPolishGuide && !editProtection && tool==='smart' && !dragBox && <div
               className="sky-mask-gesture-guide" aria-hidden="true">
               <div className="sky-mask-gesture-tap"/>
               <div className="sky-mask-gesture-sweep"/>
@@ -772,14 +855,14 @@ export function SkyMaskEditor({
           className="sky-mask-dismiss-hint" onClick={()=>onDismissPolishGuide?.()}>
           Got it — start polishing
         </button>}
-        <small className="sky-mask-disclosure">Cyan means sky: stars can appear there. Manual Sky Brush paints precisely into whichever mode you choose, without AI restrictions. Sky Spot Finder remains automatic. Use Undo, Redo, Reset AI or Restore original beside the two painting modes.</small>
+        <small className="sky-mask-disclosure">Cyan means sky; green means protected brightness. Subject protection never changes star placement. Review AI selections and correct missed edges with the brush or lasso.</small>
       </div>
       {error && <p className="sky-mask-error" role="alert">{error}</p>}
       <footer className="sky-mask-footer">
         <p className="sky-mask-footer-tip">Changes stay local until you save. Your original photograph is preserved.</p>
         <div className="sky-mask-save">
           <button type="button" onClick={onClose}>Cancel</button>
-          <button type="button" className="sky-mask-primary" disabled={!loaded || saving}
+          <button type="button" className="sky-mask-primary" disabled={!loaded || saving || aiBusy}
             onClick={() => { void exportImage() }}>{saving ? 'Preparing…' : 'Save my sky & continue'}</button>
         </div>
       </footer>

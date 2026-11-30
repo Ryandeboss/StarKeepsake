@@ -13,6 +13,7 @@ export type OrderPreferences={
   horizonDarkness?:number
   reflectionDarkness?:number
   reflectionProtectCenter?:boolean
+  subjectProtectionMask?:string
 }
 export type OrderManifest={
   format:'starkeepsake-order-v1'; reference:string; status:'UNPAID_PREVIEW'

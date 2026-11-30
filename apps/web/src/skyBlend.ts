@@ -2,6 +2,7 @@ import type { DesignSpec } from './designSpec'
 import { selectSkyBlendPoints, skyCoverage } from './skyBlendMath'
 import type { SkySegmentation } from './skyBlendMath'
 import { conservativeSkyMask } from './skyWorkshopMask'
+import { subjectMaskFromSegmentation } from './skyMaskMath'
 
 /**
  * Experimental, opt-in browser-only sky detection.
@@ -234,4 +235,21 @@ export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetec
     skyPercent: Math.round(skyPixels / alpha.length * 100),
     overlay: await canvasToBlob(canvas),
   }
+}
+
+/** Opt-in subject detection with the same local DeepLab model as sky cleanup.
+ * No Fal call, photo upload or additional paid service. */
+export async function detectWorkshopSubjects(file:File,width:number,height:number){
+  const bitmap=await createImageBitmap(file)
+  try{
+    const factor=Math.min(1,1100/Math.max(bitmap.width,bitmap.height))
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(bitmap.width*factor))
+    canvas.height=Math.max(1,Math.round(bitmap.height*factor))
+    const ctx=canvas.getContext('2d')
+    if(!ctx)throw new Error('This browser could not inspect your photograph.')
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+    const segmentation=await (await loadModel()).segment(canvas)
+    return subjectMaskFromSegmentation(segmentation,width,height)
+  }finally{bitmap.close()}
 }

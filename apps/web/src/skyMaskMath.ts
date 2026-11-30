@@ -528,3 +528,112 @@ export function darkenReflections(
   }
   return result
 }
+
+
+/** Independent binary subject mask, at most 384×384. Packed bits stay below
+ * the existing 32 KiB saved-preferences limit even for a square photo. */
+export type SubjectMask={width:number;height:number;data:Uint8ClampedArray}
+export function emptySubjectMask(width:number,height:number):SubjectMask{
+  const size=maskWorkingDimensions(width,height,384)
+  return {...size,data:new Uint8ClampedArray(size.width*size.height)}
+}
+export function encodeSubjectMask(mask:SubjectMask):string{
+  if(!mask.data.some(Boolean))return ''
+  const bits=new Uint8Array(Math.ceil(mask.data.length/8))
+  for(let i=0;i<mask.data.length;i++)if(mask.data[i]>=128)bits[i>>3]|=1<<(i&7)
+  return mask.width+'x'+mask.height+':'+btoa(String.fromCharCode(...bits))
+}
+export function decodeSubjectMask(value:unknown,width:number,height:number):SubjectMask{
+  const mask=emptySubjectMask(width,height)
+  if(typeof value!=='string'||value.length>24600)return mask
+  const match=/^(\d+)x(\d+):([A-Za-z0-9+/=]+)$/.exec(value)
+  if(!match||Number(match[1])!==mask.width||Number(match[2])!==mask.height)return mask
+  try{
+    const bits=atob(match[3])
+    if(bits.length!==Math.ceil(mask.data.length/8))return mask
+    for(let i=0;i<mask.data.length;i++)mask.data[i]=(bits.charCodeAt(i>>3)&(1<<(i&7)))?255:0
+  }catch{/* Malformed metadata must not prevent reopening the prepared photo. */}
+  return mask
+}
+export function paintSubjectLine(mask:SubjectMask,width:number,height:number,a:MaskPoint,b:MaskPoint,radius:number,protect:boolean){
+  const sx=mask.width/width,sy=mask.height/height
+  const ax=a.x*sx,ay=a.y*sy,bx=b.x*sx,by=b.y*sy,r=Math.max(.85,radius*Math.min(sx,sy))
+  const vx=bx-ax,vy=by-ay,length=vx*vx+vy*vy
+  for(let y=Math.max(0,Math.floor(Math.min(ay,by)-r));y<=Math.min(mask.height-1,Math.ceil(Math.max(ay,by)+r));y++){
+    for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-r));x<=Math.min(mask.width-1,Math.ceil(Math.max(ax,bx)+r));x++){
+      const u=length?Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/length)):0
+      if((x-ax-u*vx)**2+(y-ay-u*vy)**2<=r*r)mask.data[y*mask.width+x]=protect?255:0
+    }
+  }
+}
+export function fillSubjectPolygon(mask:SubjectMask,width:number,height:number,vertices:MaskPoint[],protect:boolean){
+  const points=vertices.map(p=>({x:p.x*mask.width/width,y:p.y*mask.height/height}))
+  let changed=0
+  const minX=Math.max(0,Math.floor(Math.min(...points.map(p=>p.x))))
+  const maxX=Math.min(mask.width-1,Math.ceil(Math.max(...points.map(p=>p.x))))
+  const minY=Math.max(0,Math.floor(Math.min(...points.map(p=>p.y))))
+  const maxY=Math.min(mask.height-1,Math.ceil(Math.max(...points.map(p=>p.y))))
+  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+    const i=y*mask.width+x,next=protect?255:0
+    if(mask.data[i]!==next&&pointInMaskPolygon({x,y},points)){mask.data[i]=next;changed++}
+  }
+  return changed
+}
+/** Map semantic classes at model resolution into the independent edit mask. */
+export function subjectMaskFromSegmentation(
+  segmentation:{width:number;height:number;legend:Record<string,readonly number[]>;segmentationMap:Uint8ClampedArray},
+  width:number,height:number,
+):SubjectMask{
+  const mask=emptySubjectMask(width,height)
+  const colors=new Set(Object.entries(segmentation.legend).filter(([name])=>
+    /^(person|people|animal|dog|cat|bird|horse)$/i.test(name.trim())).map(([,rgb])=>
+    rgb[0]*65536+rgb[1]*256+rgb[2]))
+  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
+    const mx=Math.min(segmentation.width-1,Math.floor((x+.5)*segmentation.width/mask.width))
+    const my=Math.min(segmentation.height-1,Math.floor((y+.5)*segmentation.height/mask.height))
+    const j=(my*segmentation.width+mx)*4,p=segmentation.segmentationMap
+    if(colors.has(p[j]*65536+p[j+1]*256+p[j+2]))mask.data[y*mask.width+x]=255
+  }
+  return mask
+}
+/** Restore pre-exposure RGB only in protected, retained photo pixels. A
+ * small separable blur at mask resolution and bilinear sampling feather
+ * edges. Alpha is copied from toned, never from the protection mask. */
+export function applySubjectProtection(
+  base:Uint8ClampedArray,toned:Uint8ClampedArray,alpha:Uint8ClampedArray,
+  width:number,height:number,mask:SubjectMask|null,show=false,
+):Uint8ClampedArray{
+  if(!mask||!mask.data.some(Boolean)||(!show&&base===toned))return toned
+  const mw=mask.width,mh=mask.height,src=mask.data
+  const horizontal=new Float32Array(src.length),soft=new Float32Array(src.length)
+  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    const i=y*mw+x
+    horizontal[i]=(src[y*mw+Math.max(0,x-1)]+2*src[i]+src[y*mw+Math.min(mw-1,x+1)])/4
+  }
+  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    const i=y*mw+x
+    soft[i]=(horizontal[Math.max(0,y-1)*mw+x]+2*horizontal[i]+horizontal[Math.min(mh-1,y+1)*mw+x])/4
+  }
+  const out=new Uint8ClampedArray(toned)
+  const green=[38,235,151]
+  const xs=new Float32Array(width)
+  for(let x=0;x<width;x++)xs[x]=Math.max(0,Math.min(mw-1,(x+.5)*mw/width-.5))
+  for(let y=0;y<height;y++){
+    const sy=Math.max(0,Math.min(mh-1,(y+.5)*mh/height-.5)),iy=Math.floor(sy),fy=sy-iy
+    const row=iy*mw,nextRow=Math.min(mh-1,iy+1)*mw
+    for(let x=0;x<width;x++){
+      const i=y*width+x,j=i*4
+      if(!alpha[i])continue
+      const ix=Math.floor(xs[x]),fx=xs[x]-ix,nx=Math.min(mw-1,ix+1)
+      const p=((soft[row+ix]*(1-fx)+soft[row+nx]*fx)*(1-fy)+
+        (soft[nextRow+ix]*(1-fx)+soft[nextRow+nx]*fx)*fy)/255
+      if(!p)continue
+      for(let k=0;k<3;k++){
+        const restored=toned[j+k]*(1-p)+base[j+k]*p
+        const tint=show?p*.42:0
+        out[j+k]=Math.round(restored*(1-tint)+green[k]*tint)
+      }
+    }
+  }
+  return out
+}

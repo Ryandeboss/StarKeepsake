@@ -24,6 +24,7 @@ export type LocalWorkshopDraft = {
   horizonDarkness?: number
   reflectionDarkness?: number
   reflectionProtectCenter?: boolean
+  subjectProtectionMask?: string
   showMask: boolean
   date: string
   time: string

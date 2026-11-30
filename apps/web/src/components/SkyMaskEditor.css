@@ -213,3 +213,8 @@
 .sky-mask-protect-center{display:flex;align-items:center;gap:6px;font-size:12px;color:#d7e7e6;white-space:nowrap}
 .sky-mask-protect-center input{accent-color:#e5bc78}
 .sky-mask-view-controls>small{flex-basis:100%}
+
+.sky-mask-edit-mode{width:100%;padding-bottom:8px;border-bottom:1px solid #496672}
+.sky-mask-subject-actions{width:100%;color:#bfdbcf}
+.sky-mask-subject-actions small{font-size:11px}
+.sky-mask-brush-cursor.is-protection{background:#26eb9650;border-color:#9fffd0}
