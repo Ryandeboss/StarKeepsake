@@ -468,7 +468,7 @@ export function darkenHorizon(
 /** A separate, optional exposure correction for bright reflections below the
  * skyline. Sample top-connected sky columns, so isolated holes below the
  * horizon do not move the adjustment down into the foreground. No alpha edits.
- * Center protection is geometric, not AI subject segmentation. */
+ * Subject protection is a feathered lower-center ellipse, not AI segmentation. */
 export function darkenReflections(
   rgba:Uint8ClampedArray,alpha:Uint8ClampedArray,width:number,height:number,
   strength:number,protectCenter=true,
@@ -494,23 +494,29 @@ export function darkenReflections(
     const v=Math.max(0,Math.min(1,x))
     return v*v*(3-2*v)
   }
-  const sideWeight=new Float32Array(width)
+  // Protect a bounded lower-center subject region, not a full-height strip.
+  // Cache the horizontal part of the ellipse so only its vertical component
+  // varies per row. Keep the saved protectCenter boolean backward compatible.
+  const subjectX2=new Float32Array(width)
   for(let x=0;x<width;x++){
-    const distance=Math.abs((x+.5)/width-.5)
-    sideWeight[x]=protectCenter?smooth((distance-.18)/.10):1
+    const dx=((x+.5)/width-.5)/.16
+    subjectX2[x]=dx*dx
   }
   const result=new Uint8ClampedArray(rgba)
   for(let y=0;y<height;y++){
     const ny=(y+.5)/height
     const band=smooth((ny-start)/rise)*smooth((1-ny)/.16)
     if(!band)continue
+    const dy=(ny-.76)/.20
+    const subjectY2=dy*dy
     for(let x=0;x<width;x++){
       const i=y*width+x,j=i*4
-      if(alpha[i]<128||sideWeight[x]===0)continue
+      if(alpha[i]<128)continue
       const lum=(77*rgba[j]+150*rgba[j+1]+29*rgba[j+2])/256
       // Smoothly target highlights/midtones, leaving dark rocks and foliage.
       const highlight=smooth((lum-65)/130)
-      const weight=amount*band*sideWeight[x]*highlight
+      const subjectProtection=protectCenter?smooth(1-subjectX2[x]-subjectY2):0
+      const weight=amount*band*highlight*(1-.92*subjectProtection)
       if(!weight)continue
       const factor=1-.78*weight
       // Reduce warm daylight spill gently, without imposing an artificial hue.

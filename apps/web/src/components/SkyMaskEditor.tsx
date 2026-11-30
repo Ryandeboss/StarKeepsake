@@ -709,12 +709,12 @@ export function SkyMaskEditor({
                 onChange={event=>{setPreview('night');changeReflection(Number(event.target.value))}}/>
               <output>{reflection}%</output>
             </label>
-            <label className="sky-mask-protect-center" title="Keeps the middle of the photo unchanged by the reflection adjustment">
+            <label className="sky-mask-protect-center" title="Softly protects the likely lower-center subject area, not the whole center of the photo">
               <input type="checkbox" checked={protectCenter} disabled={!loaded||saving||reflection===0}
-                onChange={event=>toggleCenterProtection(event.target.checked)}/> Protect center
+                onChange={event=>toggleCenterProtection(event.target.checked)}/> Protect centered subject
             </label>
           </div>
-          <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Protect center helps keep centered subjects natural. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
+          <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Subject protection softly preserves the lower-center area; it does not detect people automatically. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
         </div>
         <div ref={viewport} className="sky-mask-canvas-scroll">
         <div className="sky-mask-canvas-stage" style={{width:Math.max(viewportSize.width,(imageWidth??0)+2),

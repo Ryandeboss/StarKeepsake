@@ -469,7 +469,8 @@ test('horizon darkness is reversible and retained in saved artwork and drafts',(
 
 test('reflection correction has separate controls, history and persisted preferences',()=>{
   assert.match(horizonPolish,/Reflection darkness/)
-  assert.match(horizonPolish,/Protect center/)
+  assert.match(horizonPolish,/Protect centered subject/)
+  assert.match(horizonPolish,/does not detect people automatically/)
   assert.match(horizonPolish,/reflectionRef.current=previous.reflection/)
   assert.match(horizonPolish,/reflectionRef.current=next.reflection/)
   assert.match(horizonPolish,/reflectionRef.current=backup.entry.reflection/)

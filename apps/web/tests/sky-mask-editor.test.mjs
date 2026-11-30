@@ -347,7 +347,7 @@ test('horizon adjustment follows mask edges, preserves alpha and distant foregro
   assert.equal(clampHorizonDarkness(140),100)
 })
 
-test('reflection darkness selectively reduces lower bright foreground, not sky or center subjects',()=>{
+test('reflection darkness reduces water highlights around a bounded lower-center subject',()=>{
   const width=100,height=100
   const original=new Uint8ClampedArray(width*height*4).fill(220)
   const mask=new Uint8ClampedArray(width*height).fill(255)
@@ -362,7 +362,14 @@ test('reflection darkness selectively reduces lower bright foreground, not sky o
   assert.ok(full[at(15,68)]<mid[at(15,68)])
   assert.ok(mid[at(15,68)]<220)
   assert.equal(full[at(85,68)],full[at(15,68)])
-  assert.equal(full[at(50,68)],220,'center subject protected')
+  const unprotected=darkenReflections(original,mask,width,height,100,false)
+  assert.ok(full[at(50,76)]>195,'centered subject core largely preserved')
+  assert.ok(full[at(50,68)]>unprotected[at(50,68)],'subject protection tapers smoothly toward the edge')
+  assert.equal(full[at(50,55)],unprotected[at(50,55)],'centered water above the subject darkens fully')
+  assert.ok(full[at(50,55)]<220,'no bright vertical pillar above the subject')
+  assert.equal(full[at(30,76)],unprotected[at(30,76)],'water beside subject darkens fully')
+  assert.ok(full[at(50,76)]>full[at(40,76)]&&full[at(40,76)]>full[at(30,76)],'feathered horizontal boundary')
+  assert.equal(full[at(50,97)],unprotected[at(50,97)],'protection ends below the subject')
   assert.equal(full[at(15,72)],35,'dark foreground retained')
   assert.equal(full[at(15,20)],220,'transparent sky unchanged')
   assert.equal(full[at(15,44)],220,'skyline left to separate horizon control')
