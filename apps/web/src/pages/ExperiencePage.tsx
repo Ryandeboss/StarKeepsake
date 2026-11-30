@@ -180,6 +180,8 @@ export function ExperiencePage() {
   const [cutoutUrl,setCutoutUrl]=useState('')
   const [savedAlpha,setSavedAlpha]=useState<Uint8ClampedArray|null>(null)
   const [horizonDarkness,setHorizonDarkness]=useState(0)
+  const [reflectionDarkness,setReflectionDarkness]=useState(0)
+  const [reflectionProtectCenter,setReflectionProtectCenter]=useState(true)
   const [showPolishGuide,setShowPolishGuide]=useState(true)
   const [showPerspectiveGuide,setShowPerspectiveGuide]=useState(true)
   const [date,setDate]=useState('')
@@ -350,6 +352,8 @@ export function ExperiencePage() {
         setOverlayUrl('')
         setSavedAlpha(restoredMask)
         setHorizonDarkness(clampHorizonDarkness(p.horizonDarkness))
+        setReflectionDarkness(clampHorizonDarkness(p.reflectionDarkness))
+        setReflectionProtectCenter(p.reflectionProtectCenter!==false)
         setDetected(null)
         setDimensions({width,height})
         setPlacement(p.layout)
@@ -421,6 +425,8 @@ export function ExperiencePage() {
         setDimensions(draft.dimensions);setDetected(draft.detected)
         setSavedAlpha(draft.savedAlpha)
         setHorizonDarkness(clampHorizonDarkness(draft.horizonDarkness))
+        setReflectionDarkness(clampHorizonDarkness(draft.reflectionDarkness))
+        setReflectionProtectCenter(draft.reflectionProtectCenter!==false)
         setDesign(draft.design)
         setPhysicalRestoreId(0)
         setPlacement(draft.placement);setShowMask(draft.showMask)
@@ -465,7 +471,7 @@ export function ExperiencePage() {
           if(canceled)return
           const draft:LocalWorkshopDraft={
             version:1,savedAtMs:Date.now(),photo,
-            dimensions,design:activeDesign,stage,placement,detected,cutout,savedAlpha,horizonDarkness,showMask,
+            dimensions,design:activeDesign,stage,placement,detected,cutout,savedAlpha,horizonDarkness,reflectionDarkness,reflectionProtectCenter,showMask,
             date,time,unknownTime,query,selected,offline,heading,pitch,fov,
             skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,finish,room,inscription,
           }
@@ -478,7 +484,7 @@ export function ExperiencePage() {
     },240)
     return ()=>{canceled=true;window.clearTimeout(timer)}
   },[draftReady,restoreBusy,photo,dimensions,activeDesign,stage,placement,detected,
-      cutoutUrl,savedAlpha,horizonDarkness,showMask,date,time,unknownTime,query,selected,offline,
+      cutoutUrl,savedAlpha,horizonDarkness,reflectionDarkness,reflectionProtectCenter,showMask,date,time,unknownTime,query,selected,offline,
       heading,pitch,fov,skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,
       finish,room,inscription])
 
@@ -490,6 +496,7 @@ export function ExperiencePage() {
       layout:placement,heading,pitch,fov,skyHeight:skyPercent,
       photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
       ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
+      ...(placement==='within'&&reflectionDarkness>0?{reflectionDarkness,reflectionProtectCenter}:{}),
     }
     const currentSignature=designSnapshotSignature({design:activeDesign,preferences,
       photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -498,7 +505,7 @@ export function ExperiencePage() {
     if(current?.designId===savedDesign.receipt.designId)
       window.history.replaceState(null,'',window.location.pathname+window.location.search)
   },[draftReady,restoreBusy,savedDesign,placement,heading,pitch,fov,skyPercent,
-      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness])
+      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter])
 
   async function discardLocalDraft(){
     if(!window.confirm('Discard this local photo and all unsaved workshop changes? A separately saved design link will still work.'))return
@@ -583,6 +590,7 @@ export function ExperiencePage() {
     setCutoutUrl('')
     setSavedAlpha(null)
     setHorizonDarkness(0)
+    setReflectionDarkness(0);setReflectionProtectCenter(true)
     setDimensions(null)
     setDetected(null)
     setPlacement('above') // No positive sky detection yet: safer initial composition.
@@ -652,13 +660,14 @@ export function ExperiencePage() {
     setChapterNotice(null)
     setStage(placement==='within'?'refine':'moment')
   }
-  function saveMask(blob:Blob,alpha:Uint8ClampedArray,darkness:number){
+  function saveMask(blob:Blob,alpha:Uint8ClampedArray,darkness:number,reflection:number,protectCenter:boolean){
     if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
     const url=URL.createObjectURL(blob)
     cutoutObject.current=url
     setCutoutUrl(url)
     setSavedAlpha(alpha)
     setHorizonDarkness(darkness)
+    setReflectionDarkness(reflection);setReflectionProtectCenter(protectCenter)
     // A new foreground raster must never reuse an already frozen Design ID.
     setSavedDesign(null);setPreparedOrder(null)
     if(parseDesignLink(window.location.hash))window.history.replaceState(null,'',window.location.pathname+window.location.search)
@@ -788,6 +797,7 @@ export function ExperiencePage() {
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
       ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
+      ...(placement==='within'&&reflectionDarkness>0?{reflectionDarkness,reflectionProtectCenter}:{}),
   }
   const snapshotSignature=designSnapshotSignature({design:activeDesign,preferences:orderPreferences,
     photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -1775,7 +1785,8 @@ export function ExperiencePage() {
     </main>
     <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER · PREVIEW</span></footer>
     {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo}
-      initialMask={savedAlpha} initialDarkness={horizonDarkness} detectedMask={detected}
+      initialMask={savedAlpha} initialDarkness={horizonDarkness} initialReflection={reflectionDarkness}
+      initialProtectCenter={reflectionProtectCenter} detectedMask={detected}
       showPolishGuide={showPolishGuide} onDismissPolishGuide={()=>setShowPolishGuide(false)}
       onChapterNavigate={goToChapter} chapterNotice={chapterNotice}
       onApply={saveMask} onClose={()=>setStage('choice')}/>}

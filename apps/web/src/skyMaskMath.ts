@@ -463,3 +463,62 @@ export function darkenHorizon(
   }
   return result
 }
+
+
+/** A separate, optional exposure correction for bright reflections below the
+ * skyline. Sample top-connected sky columns, so isolated holes below the
+ * horizon do not move the adjustment down into the foreground. No alpha edits.
+ * Center protection is geometric, not AI subject segmentation. */
+export function darkenReflections(
+  rgba:Uint8ClampedArray,alpha:Uint8ClampedArray,width:number,height:number,
+  strength:number,protectCenter=true,
+):Uint8ClampedArray{
+  const amount=clampHorizonDarkness(strength)/100
+  if(!amount)return rgba
+  if(width<=0||height<=0||rgba.length!==width*height*4||alpha.length!==width*height)
+    throw new Error('Image dimensions do not match')
+  const boundaries:number[]=[]
+  const step=Math.max(1,Math.floor(width/96))
+  for(let x=0;x<width;x+=step){
+    if(alpha[x]>=128)continue
+    let y=1
+    while(y<height&&alpha[y*width+x]<128)y++
+    if(y<height)boundaries.push(y/height)
+  }
+  if(boundaries.length<Math.max(1,Math.floor(Math.ceil(width/step)*.08)))return rgba
+  boundaries.sort((a,b)=>a-b)
+  const horizon=boundaries[Math.floor(boundaries.length/2)]
+  const start=Math.max(.40,horizon+.08*(1-horizon))
+  const rise=Math.max(.035,.18*(1-horizon))
+  const smooth=(x:number)=>{
+    const v=Math.max(0,Math.min(1,x))
+    return v*v*(3-2*v)
+  }
+  const sideWeight=new Float32Array(width)
+  for(let x=0;x<width;x++){
+    const distance=Math.abs((x+.5)/width-.5)
+    sideWeight[x]=protectCenter?smooth((distance-.18)/.10):1
+  }
+  const result=new Uint8ClampedArray(rgba)
+  for(let y=0;y<height;y++){
+    const ny=(y+.5)/height
+    const band=smooth((ny-start)/rise)*smooth((1-ny)/.16)
+    if(!band)continue
+    for(let x=0;x<width;x++){
+      const i=y*width+x,j=i*4
+      if(alpha[i]<128||sideWeight[x]===0)continue
+      const lum=(77*rgba[j]+150*rgba[j+1]+29*rgba[j+2])/256
+      // Smoothly target highlights/midtones, leaving dark rocks and foliage.
+      const highlight=smooth((lum-65)/130)
+      const weight=amount*band*sideWeight[x]*highlight
+      if(!weight)continue
+      const factor=1-.78*weight
+      // Reduce warm daylight spill gently, without imposing an artificial hue.
+      for(let k=0;k<3;k++){
+        const neutral=rgba[j+k]*(1-.22*weight)+lum*.22*weight
+        result[j+k]=Math.round(neutral*factor)
+      }
+    }
+  }
+  return result
+}

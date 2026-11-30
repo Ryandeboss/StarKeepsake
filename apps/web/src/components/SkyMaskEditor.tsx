@@ -5,7 +5,7 @@ import {
   changeRegionAlpha, colorRegion, composeSkyCutout, fillMaskPolygon,
   getAlpha, maskWorkingDimensions, paintAlphaLine,
   appendFreehandPoint, isUsableFreehandArea, pointInMaskPolygon,
-  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon,
+  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon, darkenReflections,
 } from '../skyMaskMath'
 import type { MaskPoint } from '../skyMaskMath'
 import { resampleSkyAlpha } from '../skyWorkshopMath'
@@ -20,16 +20,18 @@ type Props = {
   file: File
   initialMask?: Uint8ClampedArray | null
   initialDarkness?: number
+  initialReflection?: number
+  initialProtectCenter?: boolean
   detectedMask?: SkyAlphaMask | null
   showPolishGuide?: boolean
   onDismissPolishGuide?: () => void
-  onApply: (png: Blob, alpha: Uint8ClampedArray, darkness:number) => void
+  onApply: (png: Blob, alpha: Uint8ClampedArray, darkness:number, reflection:number, protectCenter:boolean) => void
   onClose: () => void
   onChapterNavigate?: (chapter: ChapterIndex) => void
   chapterNotice?: string | null
 }
 type LoadedPhoto = { width: number; height: number }
-type HistoryEntry={mask:Uint8ClampedArray;darkness:number}
+type HistoryEntry={mask:Uint8ClampedArray;darkness:number;reflection:number;protectCenter:boolean}
 type ViewAnchor={x:number;y:number;clientX:number;clientY:number}
 type TouchPoint={x:number;y:number}
 type Pinch={distance:number;zoom:number;anchor:ViewAnchor}
@@ -38,7 +40,7 @@ const MAX_HISTORY = 12
 
 /** Photo and its undo history stay in this browser tab; no upload or image service. */
 export function SkyMaskEditor({
-  file, initialMask, initialDarkness=0, detectedMask, showPolishGuide = false,
+  file, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=true, detectedMask, showPolishGuide = false,
   onDismissPolishGuide, onApply, onClose, onChapterNavigate, chapterNotice,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -51,6 +53,8 @@ export function SkyMaskEditor({
   const past = useRef<HistoryEntry[]>([])
   const future = useRef<HistoryEntry[]>([])
   const darknessRef=useRef(clampHorizonDarkness(initialDarkness))
+  const reflectionRef=useRef(clampHorizonDarkness(initialReflection))
+  const protectCenterRef=useRef(initialProtectCenter)
   const darknessGesture=useRef(false)
   const darknessRecorded=useRef(false)
   const viewport=useRef<HTMLDivElement>(null)
@@ -75,6 +79,8 @@ export function SkyMaskEditor({
   const [view,setView]=useState<{zoom:number;anchor:ViewAnchor|null}>({zoom:1,anchor:null})
   const [viewportSize,setViewportSize]=useState({width:320,height:240})
   const [darkness,setDarkness]=useState(clampHorizonDarkness(initialDarkness))
+  const [reflection,setReflection]=useState(clampHorizonDarkness(initialReflection))
+  const [protectCenter,setProtectCenter]=useState(initialProtectCenter)
   const zoom=view.zoom
   const fit=loaded?fitMaskView(loaded.width,loaded.height,viewportSize.width,viewportSize.height):null
   const imageWidth=fit?fit.width*zoom:undefined
@@ -120,6 +126,8 @@ export function SkyMaskEditor({
         future.current = []
         darknessRef.current=clampHorizonDarkness(initialDarkness)
         setDarkness(darknessRef.current)
+        reflectionRef.current=clampHorizonDarkness(initialReflection);setReflection(reflectionRef.current)
+        protectCenterRef.current=initialProtectCenter;setProtectCenter(initialProtectCenter)
         setUndoCount(0);setRedoCount(0)
         if (!cancelled) setLoaded({ width, height })
       } catch (cause) {
@@ -136,7 +144,7 @@ export function SkyMaskEditor({
         cancelAnimationFrame(redrawFrame.current);redrawFrame.current=null
       }
     }
-  }, [file, initialMask, initialDarkness, detectedMask])
+  }, [file, initialMask, initialDarkness, initialReflection, initialProtectCenter, detectedMask])
 
   const draw = useCallback(() => {
     const original = photo.current
@@ -152,7 +160,8 @@ export function SkyMaskEditor({
     }
     const output = ctx.createImageData(loaded.width, loaded.height)
     if (preview === 'overlay') {
-      const toned=darkenHorizon(original,mask,loaded.width,loaded.height,darknessRef.current)
+      const toned=darkenReflections(darkenHorizon(original,mask,loaded.width,loaded.height,darknessRef.current),
+        mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current)
       for (let i=0; i<mask.length; i++) {
         const j=i*4
         const hidden = 1 - mask[i] / 255
@@ -162,8 +171,8 @@ export function SkyMaskEditor({
         output.data[j+3] = 255
       }
     } else {
-      output.data.set(darkenHorizon(composeSkyCutout(original, auto, mask, loaded.width, loaded.height),
-        mask,loaded.width,loaded.height,darknessRef.current))
+      output.data.set(darkenReflections(darkenHorizon(composeSkyCutout(original, auto, mask, loaded.width, loaded.height),
+        mask,loaded.width,loaded.height,darknessRef.current),mask,loaded.width,loaded.height,reflectionRef.current,protectCenterRef.current))
     }
     ctx.putImageData(output, 0, 0)
   }, [loaded, preview])
@@ -234,7 +243,7 @@ export function SkyMaskEditor({
 
   function saveHistory() {
     if (!alpha.current) return
-    past.current.push({mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current})
+    past.current.push({mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
     if (past.current.length > MAX_HISTORY) past.current.shift()
     future.current = []
     setUndoCount(past.current.length)
@@ -245,9 +254,11 @@ export function SkyMaskEditor({
     pointerCancel()
     const previous = past.current.pop()
     if (!previous || !alpha.current) return
-    future.current.push({mask:alpha.current,darkness:darknessRef.current})
+    future.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
     alpha.current = previous.mask
     darknessRef.current=previous.darkness;setDarkness(previous.darkness)
+    reflectionRef.current=previous.reflection;setReflection(previous.reflection)
+    protectCenterRef.current=previous.protectCenter;setProtectCenter(previous.protectCenter)
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
@@ -259,9 +270,11 @@ export function SkyMaskEditor({
     pointerCancel()
     const next = future.current.pop()
     if (!next || !alpha.current) return
-    past.current.push({mask:alpha.current,darkness:darknessRef.current})
+    past.current.push({mask:alpha.current,darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current})
     alpha.current = next.mask
     darknessRef.current=next.darkness;setDarkness(next.darkness)
+    reflectionRef.current=next.reflection;setReflection(next.reflection)
+    protectCenterRef.current=next.protectCenter;setProtectCenter(next.protectCenter)
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
@@ -279,6 +292,21 @@ export function SkyMaskEditor({
     darknessRef.current=next
     setDarkness(next)
     scheduleDraw()
+  }
+  function changeReflection(value:number){
+    const next=clampHorizonDarkness(value)
+    if(saving||next===reflectionRef.current)return
+    if(!darknessGesture.current||!darknessRecorded.current){
+      saveHistory();darknessRecorded.current=true
+    }
+    reflectionRef.current=next;setReflection(next)
+    scheduleDraw()
+  }
+  function toggleCenterProtection(value:boolean){
+    if(saving||value===protectCenterRef.current)return
+    saveHistory()
+    protectCenterRef.current=value;setProtectCenter(value)
+    setPreview('night');scheduleDraw()
   }
   // Listen while the modal is open, including after a canvas click or focus
   // moves to the body. Do not steal native undo from editable text fields.
@@ -314,7 +342,7 @@ export function SkyMaskEditor({
     if(event.pointerType==='touch'){
       event.currentTarget.setPointerCapture(event.pointerId)
       if(!touchPoints.current.size){
-        touchBackup.current={entry:{mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current},
+        touchBackup.current={entry:{mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current,reflection:reflectionRef.current,protectCenter:protectCenterRef.current},
           past:[...past.current],future:[...future.current],vertices:[...vertices],traceReady}
       }
       touchPoints.current.set(event.pointerId,{x:event.clientX,y:event.clientY})
@@ -327,6 +355,8 @@ export function SkyMaskEditor({
           if(backup){
             alpha.current=backup.entry.mask;darknessRef.current=backup.entry.darkness
             setDarkness(backup.entry.darkness)
+            reflectionRef.current=backup.entry.reflection;setReflection(backup.entry.reflection)
+            protectCenterRef.current=backup.entry.protectCenter;setProtectCenter(backup.entry.protectCenter)
             past.current=backup.past;future.current=backup.future
             setUndoCount(past.current.length);setRedoCount(future.current.length)
             setVertices(backup.vertices);setTraceReady(backup.traceReady)
@@ -531,6 +561,8 @@ export function SkyMaskEditor({
     saveHistory()
     alpha.current = getAlpha(photo.current)
     darknessRef.current=0;setDarkness(0)
+    reflectionRef.current=0;setReflection(0)
+    protectCenterRef.current=true;setProtectCenter(true)
     setVertices([])
     setTraceReady(false)
     setMessage('All of your original photo is visible again. Add chosen spots to the sky when ready.')
@@ -548,13 +580,14 @@ export function SkyMaskEditor({
       if (!ctx) throw new Error('Could not export the edited mask.')
       const pixels = ctx.createImageData(loaded.width, loaded.height)
       const mask=new Uint8ClampedArray(alpha.current),strength=darknessRef.current
-      pixels.data.set(darkenHorizon(composeSkyCutout(photo.current, automatic.current, mask, loaded.width, loaded.height),
-        mask,loaded.width,loaded.height,strength))
+      const reflectionStrength=reflectionRef.current,protect=protectCenterRef.current
+      pixels.data.set(darkenReflections(darkenHorizon(composeSkyCutout(photo.current, automatic.current, mask, loaded.width, loaded.height),
+        mask,loaded.width,loaded.height,strength),mask,loaded.width,loaded.height,reflectionStrength,protect))
       ctx.putImageData(pixels, 0, 0)
       const blob = await new Promise<Blob>((resolve, reject) => {
         output.toBlob(value => value ? resolve(value) : reject(new Error('PNG export failed.')), 'image/png')
       })
-      onApply(blob, mask, strength)
+      onApply(blob, mask, strength, reflectionStrength, protect)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not apply this mask.')
     } finally {
@@ -666,7 +699,22 @@ export function SkyMaskEditor({
               onChange={event=>{setPreview('night');changeDarkness(Number(event.target.value))}}/>
             <output>{darkness}%</output>
           </label>
-          <small>Softens bright trees and foreground along the skyline. Pinch or Ctrl + scroll to zoom; drag with Pan to move.</small>
+          <div className="sky-mask-reflection-controls">
+            <label className="sky-mask-horizon-tone">Reflection darkness
+              <input type="range" min="0" max="100" value={reflection} disabled={!loaded||saving}
+                onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
+                onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+                onPointerCancel={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+                onBlur={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+                onChange={event=>{setPreview('night');changeReflection(Number(event.target.value))}}/>
+              <output>{reflection}%</output>
+            </label>
+            <label className="sky-mask-protect-center" title="Keeps the middle of the photo unchanged by the reflection adjustment">
+              <input type="checkbox" checked={protectCenter} disabled={!loaded||saving||reflection===0}
+                onChange={event=>toggleCenterProtection(event.target.checked)}/> Protect center
+            </label>
+          </div>
+          <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Protect center helps keep centered subjects natural. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
         </div>
         <div ref={viewport} className="sky-mask-canvas-scroll">
         <div className="sky-mask-canvas-stage" style={{width:Math.max(viewportSize.width,(imageWidth??0)+2),

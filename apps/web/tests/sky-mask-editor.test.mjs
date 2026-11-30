@@ -4,7 +4,7 @@ import {
   colorRegion, changeRegionAlpha, paintAlphaLine,
   fillMaskPolygon, getAlpha, composeSkyCutout, maskWorkingDimensions,
   decontaminateWhiteFringe, refineThinBranchFringes,
-  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon,
+  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon, darkenReflections,
 } from '../src/skyMaskMath.ts'
 import { maskWhiteSkyPixels } from '../src/skyCutout.ts'
 
@@ -345,4 +345,30 @@ test('horizon adjustment follows mask edges, preserves alpha and distant foregro
   assert.deepEqual(darkenHorizon(original,new Uint8ClampedArray(mask.length).fill(255),width,height,100),original)
   assert.equal(clampHorizonDarkness(undefined),0)
   assert.equal(clampHorizonDarkness(140),100)
+})
+
+test('reflection darkness selectively reduces lower bright foreground, not sky or center subjects',()=>{
+  const width=100,height=100
+  const original=new Uint8ClampedArray(width*height*4).fill(220)
+  const mask=new Uint8ClampedArray(width*height).fill(255)
+  for(let y=0;y<44;y++)for(let x=0;x<width;x++)mask[y*width+x]=0
+  for(let i=0;i<mask.length;i++)original[i*4+3]=mask[i]
+  const at=(x,y)=>(y*width+x)*4
+  for(let k=0;k<3;k++)original[at(15,72)+k]=35
+  const untouched=new Uint8ClampedArray(original)
+  const mid=darkenReflections(original,mask,width,height,50)
+  const full=darkenReflections(original,mask,width,height,100)
+  assert.deepEqual(darkenReflections(original,mask,width,height,0),original)
+  assert.ok(full[at(15,68)]<mid[at(15,68)])
+  assert.ok(mid[at(15,68)]<220)
+  assert.equal(full[at(85,68)],full[at(15,68)])
+  assert.equal(full[at(50,68)],220,'center subject protected')
+  assert.equal(full[at(15,72)],35,'dark foreground retained')
+  assert.equal(full[at(15,20)],220,'transparent sky unchanged')
+  assert.equal(full[at(15,44)],220,'skyline left to separate horizon control')
+  assert.ok(full[at(15,98)]>full[at(15,68)],'smooth fade at bottom')
+  assert.ok(darkenReflections(original,mask,width,height,100,false)[at(50,68)]<220)
+  assert.deepEqual(getAlpha(full),mask)
+  assert.deepEqual(original,untouched)
+  assert.deepEqual(darkenReflections(original,new Uint8ClampedArray(mask.length).fill(255),width,height,100),original)
 })

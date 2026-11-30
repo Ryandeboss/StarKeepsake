@@ -208,3 +208,8 @@
 .sky-mask-horizon-tone output{min-width:36px;font-size:12px;font-variant-numeric:tabular-nums}
 .sky-mask-view-controls small{color:#bdd2d7;font-size:11px;line-height:1.4}
 @media(max-width:700px){.sky-mask-canvas-scroll{height:clamp(190px,40dvh,420px)}.sky-mask-zoom{margin-left:0}}
+
+.sky-mask-reflection-controls{display:flex;align-items:center;gap:10px 15px;flex-wrap:wrap}
+.sky-mask-protect-center{display:flex;align-items:center;gap:6px;font-size:12px;color:#d7e7e6;white-space:nowrap}
+.sky-mask-protect-center input{accent-color:#e5bc78}
+.sky-mask-view-controls>small{flex-basis:100%}
