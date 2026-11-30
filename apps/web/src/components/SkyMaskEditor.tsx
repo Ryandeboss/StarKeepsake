@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { hasTransparentSky, maskWhiteSkyPixels } from '../skyCutout'
 import {
   changeRegionAlpha, colorRegion, composeSkyCutout, fillMaskPolygon,
   getAlpha, maskWorkingDimensions, paintAlphaLine,
   appendFreehandPoint, isUsableFreehandArea, pointInMaskPolygon,
+  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon,
 } from '../skyMaskMath'
 import type { MaskPoint } from '../skyMaskMath'
 import { resampleSkyAlpha } from '../skyWorkshopMath'
@@ -13,25 +14,31 @@ import { smartRectangleCleanup } from '../skyWorkshopMask'
 import type { ChapterIndex } from '../workshopNavigation'
 import './SkyMaskEditor.css'
 
-type Tool = 'smart' | 'brush' | 'polygon'
+type Tool = 'smart' | 'brush' | 'polygon' | 'pan'
 type Preview = 'overlay' | 'cutout' | 'night'
 type Props = {
   file: File
   initialMask?: Uint8ClampedArray | null
+  initialDarkness?: number
   detectedMask?: SkyAlphaMask | null
   showPolishGuide?: boolean
   onDismissPolishGuide?: () => void
-  onApply: (png: Blob, alpha: Uint8ClampedArray) => void
+  onApply: (png: Blob, alpha: Uint8ClampedArray, darkness:number) => void
   onClose: () => void
   onChapterNavigate?: (chapter: ChapterIndex) => void
   chapterNotice?: string | null
 }
 type LoadedPhoto = { width: number; height: number }
+type HistoryEntry={mask:Uint8ClampedArray;darkness:number}
+type ViewAnchor={x:number;y:number;clientX:number;clientY:number}
+type TouchPoint={x:number;y:number}
+type Pinch={distance:number;zoom:number;anchor:ViewAnchor}
+type TouchBackup={entry:HistoryEntry;past:HistoryEntry[];future:HistoryEntry[];vertices:MaskPoint[];traceReady:boolean}
 const MAX_HISTORY = 12
 
 /** Photo and its undo history stay in this browser tab; no upload or image service. */
 export function SkyMaskEditor({
-  file, initialMask, detectedMask, showPolishGuide = false,
+  file, initialMask, initialDarkness=0, detectedMask, showPolishGuide = false,
   onDismissPolishGuide, onApply, onClose, onChapterNavigate, chapterNotice,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -41,8 +48,17 @@ export function SkyMaskEditor({
   const smartDrag = useRef<{start:MaskPoint;latest:MaskPoint;pointerId:number}|null>(null)
   const freehandDrag = useRef<{pointerId:number;points:MaskPoint[]}|null>(null)
   const alpha = useRef<Uint8ClampedArray | null>(null)
-  const past = useRef<Uint8ClampedArray[]>([])
-  const future = useRef<Uint8ClampedArray[]>([])
+  const past = useRef<HistoryEntry[]>([])
+  const future = useRef<HistoryEntry[]>([])
+  const darknessRef=useRef(clampHorizonDarkness(initialDarkness))
+  const darknessGesture=useRef(false)
+  const darknessRecorded=useRef(false)
+  const viewport=useRef<HTMLDivElement>(null)
+  const touchPoints=useRef(new Map<number,TouchPoint>())
+  const touchBackup=useRef<TouchBackup|null>(null)
+  const pinch=useRef<Pinch|null>(null)
+  const suppressTouchEdits=useRef(false)
+  const pan=useRef<{id:number;x:number;y:number;left:number;top:number}|null>(null)
   const lastPointer = useRef<MaskPoint | null>(null)
   const painting = useRef(false)
   const brushPointer = useRef<number|null>(null)
@@ -56,7 +72,13 @@ export function SkyMaskEditor({
   const [dragBox,setDragBox] = useState<{left:string;top:string;width:string;height:string}|null>(null)
   const [operation, setOperation] = useState<'remove' | 'restore'>('remove')
   const [preview, setPreview] = useState<Preview>('overlay')
-  const [zoom, setZoom] = useState(100)
+  const [view,setView]=useState<{zoom:number;anchor:ViewAnchor|null}>({zoom:1,anchor:null})
+  const [viewportSize,setViewportSize]=useState({width:320,height:240})
+  const [darkness,setDarkness]=useState(clampHorizonDarkness(initialDarkness))
+  const zoom=view.zoom
+  const fit=loaded?fitMaskView(loaded.width,loaded.height,viewportSize.width,viewportSize.height):null
+  const imageWidth=fit?fit.width*zoom:undefined
+  const imageHeight=fit?fit.height*zoom:undefined
   const [tolerance, setTolerance] = useState(22)
   const [contiguous, setContiguous] = useState(true)
   const [brushSize, setBrushSize] = useState(22)
@@ -96,6 +118,9 @@ export function SkyMaskEditor({
         initialAlpha.current = new Uint8ClampedArray(alpha.current)
         past.current = []
         future.current = []
+        darknessRef.current=clampHorizonDarkness(initialDarkness)
+        setDarkness(darknessRef.current)
+        setUndoCount(0);setRedoCount(0)
         if (!cancelled) setLoaded({ width, height })
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not open this photo.')
@@ -107,9 +132,11 @@ export function SkyMaskEditor({
     return () => {
       cancelled = true
       document.body.style.overflow = oldOverflow
-      if (redrawFrame.current !== null) cancelAnimationFrame(redrawFrame.current)
+      if (redrawFrame.current !== null) {
+        cancelAnimationFrame(redrawFrame.current);redrawFrame.current=null
+      }
     }
-  }, [file, initialMask, detectedMask])
+  }, [file, initialMask, initialDarkness, detectedMask])
 
   const draw = useCallback(() => {
     const original = photo.current
@@ -125,21 +152,77 @@ export function SkyMaskEditor({
     }
     const output = ctx.createImageData(loaded.width, loaded.height)
     if (preview === 'overlay') {
+      const toned=darkenHorizon(original,mask,loaded.width,loaded.height,darknessRef.current)
       for (let i=0; i<mask.length; i++) {
         const j=i*4
         const hidden = 1 - mask[i] / 255
-        output.data[j] = Math.round(original[j] * (1 - hidden*.58) + 31 * hidden*.58)
-        output.data[j+1] = Math.round(original[j+1] * (1 - hidden*.58) + 216 * hidden*.58)
-        output.data[j+2] = Math.round(original[j+2] * (1 - hidden*.58) + 212 * hidden*.58)
+        output.data[j] = Math.round(toned[j] * (1 - hidden*.58) + 31 * hidden*.58)
+        output.data[j+1] = Math.round(toned[j+1] * (1 - hidden*.58) + 216 * hidden*.58)
+        output.data[j+2] = Math.round(toned[j+2] * (1 - hidden*.58) + 212 * hidden*.58)
         output.data[j+3] = 255
       }
     } else {
-      output.data.set(composeSkyCutout(original, auto, mask, loaded.width, loaded.height))
+      output.data.set(darkenHorizon(composeSkyCutout(original, auto, mask, loaded.width, loaded.height),
+        mask,loaded.width,loaded.height,darknessRef.current))
     }
     ctx.putImageData(output, 0, 0)
   }, [loaded, preview])
 
-  useEffect(() => { draw() }, [draw])
+  useEffect(() => {
+    // A queued overlay frame must not overwrite the newly selected night preview.
+    if(redrawFrame.current!==null){
+      cancelAnimationFrame(redrawFrame.current);redrawFrame.current=null
+    }
+    draw()
+  }, [draw])
+  useLayoutEffect(()=>{
+    const el=viewport.current
+    if(!el)return
+    const measure=()=>setViewportSize(old=>{
+      const width=el.clientWidth,height=el.clientHeight
+      return old.width===width&&old.height===height?old:{width,height}
+    })
+    measure()
+    const observer=new ResizeObserver(measure)
+    observer.observe(el)
+    return ()=>observer.disconnect()
+  },[])
+  useLayoutEffect(()=>{
+    const el=viewport.current,rect=canvas.current?.getBoundingClientRect()
+    if(!el||!rect)return
+    if(view.anchor){
+      const a=view.anchor
+      el.scrollLeft+=rect.left+a.x*rect.width-a.clientX
+      el.scrollTop+=rect.top+a.y*rect.height-a.clientY
+    }else if(view.zoom<=1){
+      el.scrollLeft=0;el.scrollTop=0
+    }
+  },[view,viewportSize,loaded])
+  const anchorAt=useCallback((clientX:number,clientY:number):ViewAnchor|null=>{
+    const rect=canvas.current?.getBoundingClientRect()
+    if(!rect||!rect.width||!rect.height)return null
+    return {x:Math.max(0,Math.min(1,(clientX-rect.left)/rect.width)),
+      y:Math.max(0,Math.min(1,(clientY-rect.top)/rect.height)),clientX,clientY}
+  },[])
+  function zoomBy(factor:number){
+    const rect=viewport.current?.getBoundingClientRect()
+    if(!rect)return
+    const anchor=anchorAt(rect.left+rect.width/2,rect.top+rect.height/2)
+    setView(old=>({zoom:clampMaskZoom(old.zoom*factor),anchor}))
+  }
+  useEffect(()=>{
+    const el=viewport.current
+    if(!el)return
+    const wheel=(event:WheelEvent)=>{
+      if(!event.ctrlKey&&!event.metaKey)return
+      event.preventDefault()
+      const anchor=anchorAt(event.clientX,event.clientY)
+      const delta=event.deltaY*(event.deltaMode===1?16:1)
+      setView(old=>({zoom:clampMaskZoom(old.zoom*Math.exp(-delta*.008)),anchor}))
+    }
+    el.addEventListener('wheel',wheel,{passive:false})
+    return ()=>el.removeEventListener('wheel',wheel)
+  },[anchorAt])
 
   function scheduleDraw() {
     if (redrawFrame.current !== null) return
@@ -151,17 +234,20 @@ export function SkyMaskEditor({
 
   function saveHistory() {
     if (!alpha.current) return
-    past.current.push(new Uint8ClampedArray(alpha.current))
+    past.current.push({mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current})
     if (past.current.length > MAX_HISTORY) past.current.shift()
     future.current = []
     setUndoCount(past.current.length)
     setRedoCount(0)
   }
   function undo() {
+    if(saving||suppressTouchEdits.current)return
+    pointerCancel()
     const previous = past.current.pop()
     if (!previous || !alpha.current) return
-    future.current.push(alpha.current)
-    alpha.current = previous
+    future.current.push({mask:alpha.current,darkness:darknessRef.current})
+    alpha.current = previous.mask
+    darknessRef.current=previous.darkness;setDarkness(previous.darkness)
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
@@ -169,16 +255,49 @@ export function SkyMaskEditor({
     scheduleDraw()
   }
   function redo() {
+    if(saving||suppressTouchEdits.current)return
+    pointerCancel()
     const next = future.current.pop()
     if (!next || !alpha.current) return
-    past.current.push(alpha.current)
-    alpha.current = next
+    past.current.push({mask:alpha.current,darkness:darknessRef.current})
+    alpha.current = next.mask
+    darknessRef.current=next.darkness;setDarkness(next.darkness)
     setUndoCount(past.current.length)
     setRedoCount(future.current.length)
     setVertices([])
     setTraceReady(false)
     scheduleDraw()
   }
+
+  function changeDarkness(value:number){
+    const next=clampHorizonDarkness(value)
+    if(saving||next===darknessRef.current)return
+    if(!darknessGesture.current||!darknessRecorded.current){
+      saveHistory()
+      darknessRecorded.current=true
+    }
+    darknessRef.current=next
+    setDarkness(next)
+    scheduleDraw()
+  }
+  // Listen while the modal is open, including after a canvas click or focus
+  // moves to the body. Do not steal native undo from editable text fields.
+  useEffect(()=>{
+    const shortcut=(event:KeyboardEvent)=>{
+      if(event.defaultPrevented||saving)return
+      const target=event.target
+      if(target instanceof HTMLElement&&(target.isContentEditable||
+        target.closest('textarea,input:not([type=range]):not([type=checkbox]),select')))return
+      const key=event.key.toLowerCase()
+      if((event.ctrlKey||event.metaKey)&&(key==='z'||key==='y')){
+        event.preventDefault();event.stopPropagation()
+        if(key==='y'||event.shiftKey)redo()
+        else undo()
+      }
+    }
+    window.addEventListener('keydown',shortcut,true)
+    return ()=>window.removeEventListener('keydown',shortcut,true)
+  })
 
   function position(event: ReactPointerEvent<HTMLCanvasElement>): MaskPoint {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -189,9 +308,45 @@ export function SkyMaskEditor({
   }
 
   function pointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || !loaded || !alpha.current || !photo.current) return
+    if (event.button !== 0 || !loaded || !alpha.current || !photo.current || saving) return
     event.preventDefault()
     onDismissPolishGuide?.()
+    if(event.pointerType==='touch'){
+      event.currentTarget.setPointerCapture(event.pointerId)
+      if(!touchPoints.current.size){
+        touchBackup.current={entry:{mask:new Uint8ClampedArray(alpha.current),darkness:darknessRef.current},
+          past:[...past.current],future:[...future.current],vertices:[...vertices],traceReady}
+      }
+      touchPoints.current.set(event.pointerId,{x:event.clientX,y:event.clientY})
+      if(touchPoints.current.size>=2){
+        if(!suppressTouchEdits.current){
+          // A second finger converts the gesture to navigation. Roll back
+          // any initial brush/spot/lasso change and preserve undo/redo history.
+          pointerCancel()
+          const backup=touchBackup.current
+          if(backup){
+            alpha.current=backup.entry.mask;darknessRef.current=backup.entry.darkness
+            setDarkness(backup.entry.darkness)
+            past.current=backup.past;future.current=backup.future
+            setUndoCount(past.current.length);setRedoCount(future.current.length)
+            setVertices(backup.vertices);setTraceReady(backup.traceReady)
+            scheduleDraw()
+          }
+        }
+        suppressTouchEdits.current=true
+        const [a,b]=[...touchPoints.current.values()]
+        const anchor=anchorAt((a.x+b.x)/2,(a.y+b.y)/2)
+        if(anchor)pinch.current={distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,anchor}
+        return
+      }
+      if(suppressTouchEdits.current)return
+    }
+    if(tool==='pan'&&viewport.current){
+      event.currentTarget.setPointerCapture(event.pointerId)
+      pan.current={id:event.pointerId,x:event.clientX,y:event.clientY,
+        left:viewport.current.scrollLeft,top:viewport.current.scrollTop}
+      return
+    }
     const p=position(event)
     if(tool==='polygon'){
       if(traceReady && pointInMaskPolygon(p,vertices)){
@@ -223,7 +378,24 @@ export function SkyMaskEditor({
     scheduleDraw()
   }
   function pointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if(!loaded)return
+    if(!loaded||saving)return
+    if(event.pointerType==='touch'&&touchPoints.current.has(event.pointerId)){
+      touchPoints.current.set(event.pointerId,{x:event.clientX,y:event.clientY})
+      if(suppressTouchEdits.current){
+        const gesture=pinch.current
+        if(gesture&&touchPoints.current.size>=2){
+          const [a,b]=[...touchPoints.current.values()]
+          setView({zoom:clampMaskZoom(gesture.zoom*Math.hypot(a.x-b.x,a.y-b.y)/gesture.distance),
+            anchor:{...gesture.anchor,clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}})
+        }
+        return
+      }
+    }
+    if(pan.current?.id===event.pointerId&&viewport.current){
+      viewport.current.scrollLeft=pan.current.left+pan.current.x-event.clientX
+      viewport.current.scrollTop=pan.current.top+pan.current.y-event.clientY
+      return
+    }
     const p=position(event)
     if(tool==='brush')setBrushCursor(p)
     const trace=freehandDrag.current
@@ -252,7 +424,20 @@ export function SkyMaskEditor({
     lastPointer.current=p
     scheduleDraw()
   }
+  function finishTouch(event:ReactPointerEvent<HTMLCanvasElement>){
+    if(event.pointerType!=='touch')return false
+    const suppressed=suppressTouchEdits.current
+    touchPoints.current.delete(event.pointerId)
+    if(touchPoints.current.size<2)pinch.current=null
+    if(!touchPoints.current.size){
+      suppressTouchEdits.current=false;touchBackup.current=null
+    }
+    return suppressed
+  }
   function pointerEnd(event:ReactPointerEvent<HTMLCanvasElement>) {
+    if(finishTouch(event))return
+    if(pan.current?.id===event.pointerId){pan.current=null;return}
+    if(saving)return
     const trace=freehandDrag.current
     if(tool==='polygon' && trace && trace.pointerId===event.pointerId){
       freehandDrag.current=null
@@ -304,7 +489,11 @@ export function SkyMaskEditor({
     brushPointer.current=null
     lastPointer.current=null
   }
-  function pointerCancel() {
+  function pointerCancel(event?:ReactPointerEvent<HTMLCanvasElement>) {
+    if(event&&finishTouch(event))return
+    if(event&&event.pointerId!==smartDrag.current?.pointerId&&event.pointerId!==freehandDrag.current?.pointerId&&
+      event.pointerId!==brushPointer.current&&event.pointerId!==pan.current?.id)return
+    pan.current=null
     if(freehandDrag.current){
       freehandDrag.current=null
       setVertices([])
@@ -341,6 +530,7 @@ export function SkyMaskEditor({
     if (!photo.current || !alpha.current) return
     saveHistory()
     alpha.current = getAlpha(photo.current)
+    darknessRef.current=0;setDarkness(0)
     setVertices([])
     setTraceReady(false)
     setMessage('All of your original photo is visible again. Add chosen spots to the sky when ready.')
@@ -357,12 +547,14 @@ export function SkyMaskEditor({
       const ctx = output.getContext('2d')
       if (!ctx) throw new Error('Could not export the edited mask.')
       const pixels = ctx.createImageData(loaded.width, loaded.height)
-      pixels.data.set(composeSkyCutout(photo.current, automatic.current, alpha.current, loaded.width, loaded.height))
+      const mask=new Uint8ClampedArray(alpha.current),strength=darknessRef.current
+      pixels.data.set(darkenHorizon(composeSkyCutout(photo.current, automatic.current, mask, loaded.width, loaded.height),
+        mask,loaded.width,loaded.height,strength))
       ctx.putImageData(pixels, 0, 0)
       const blob = await new Promise<Blob>((resolve, reject) => {
         output.toBlob(value => value ? resolve(value) : reject(new Error('PNG export failed.')), 'image/png')
       })
-      onApply(blob, new Uint8ClampedArray(alpha.current))
+      onApply(blob, mask, strength)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not apply this mask.')
     } finally {
@@ -375,14 +567,6 @@ export function SkyMaskEditor({
       className="sky-mask-dialog"
       onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); onClose() }
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-          event.preventDefault()
-          if (event.shiftKey) redo()
-          else undo()
-        }
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
-          event.preventDefault(); redo()
-        }
       }}>
       {onChapterNavigate&&<nav className="sky-mask-chapters" aria-label="Jump to another workshop chapter">
         {(['Photograph','Horizon','Moment','Your sky','Keepsake'] as const).map((label,index)=>
@@ -406,16 +590,16 @@ export function SkyMaskEditor({
           ? '01 · Sky Spot Finder — click a likely sky pocket or drag a rectangle. The color-aware cleanup favors sky and leaves darker branches intact.'
           : tool==='brush'
             ? '02 · Manual Sky Brush — select Add to sky or Keep in photo, then click and drag to paint exactly where you want, even across dark trees, buildings or faces. The brush follows your choice, not AI detection.'
-            : '03 · Freehand Lasso — hold and drag a loop around any region. Release, choose Add to sky or Keep as photo, then click inside the outline to apply.'}
+            : tool==='polygon'?'03 · Freehand Lasso — hold and drag a loop around any region. Release, choose Add to sky or Keep as photo, then click inside the outline to apply.':'04 · Pan — drag to move around the photo without editing it.'}
       </div>
       <div className="sky-mask-tools" aria-label="Sky mask editing tools"
         onPointerDown={onDismissPolishGuide}>
         <div className="sky-mask-tool-buttons" role="group" aria-label="Choose editing tool">
-          {(['smart','brush','polygon'] as const).map(item =>
+          {(['smart','brush','polygon','pan'] as const).map(item =>
             <button key={item} type="button" aria-pressed={tool === item} className={tool === item ? 'active' : ''}
               onClick={() => { setTool(item); setVertices([]);setTraceReady(false);
                 setDragBox(null);setBrushCursor(null);freehandDrag.current=null }}>
-              {item === 'smart' ? '✦ Sky Spot Finder' : item === 'brush' ? '◉ Manual Sky Brush' : '⬡ Freehand Lasso'}
+              {item === 'smart' ? '✦ Sky Spot Finder' : item === 'brush' ? '◉ Manual Sky Brush' : item==='polygon'?'⬡ Freehand Lasso':'✥ Pan'}
             </button>)}
         </div>
         <div className="sky-mask-edit-row">
@@ -465,21 +649,33 @@ export function SkyMaskEditor({
               onClick={() => setPreview(item)} className={preview === item ? 'active' : ''}>
               {item === 'overlay' ? 'Mask overlay' : item === 'cutout' ? 'Transparency' : 'Night preview'}
             </button>)}
-          <label className="sky-mask-zoom">Zoom
-            <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-              <option value={100}>100%</option>
-              <option value={150}>150%</option>
-              <option value={200}>200%</option>
-              <option value={300}>300%</option>
-            </select>
-          </label>
+          <div className="sky-mask-zoom" role="group" aria-label="Photo zoom">
+            <button type="button" aria-label="Zoom out" disabled={zoom<=.5} onClick={()=>zoomBy(1/1.25)}>−</button>
+            <button type="button" title="Fit the entire photo" onClick={()=>setView({zoom:1,anchor:null})}>Fit</button>
+            <output aria-live="polite">{Math.round(zoom*100)}%</output>
+            <button type="button" aria-label="Zoom in" disabled={zoom>=4} onClick={()=>zoomBy(1.25)}>+</button>
+          </div>
         </div>
-        <div className="sky-mask-canvas-scroll">
-        <div className={`sky-mask-canvas-shell sky-mask-${preview}`}
-          style={{ width: `${zoom}%` }}>
+        <div className="sky-mask-view-controls">
+          <label className="sky-mask-horizon-tone">Horizon darkness
+            <input type="range" min="0" max="100" value={darkness} disabled={!loaded||saving}
+              onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
+              onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+              onPointerCancel={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+              onBlur={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
+              onChange={event=>{setPreview('night');changeDarkness(Number(event.target.value))}}/>
+            <output>{darkness}%</output>
+          </label>
+          <small>Softens bright trees and foreground along the skyline. Pinch or Ctrl + scroll to zoom; drag with Pan to move.</small>
+        </div>
+        <div ref={viewport} className="sky-mask-canvas-scroll">
+        <div className="sky-mask-canvas-stage" style={{width:Math.max(viewportSize.width,(imageWidth??0)+2),
+          height:Math.max(viewportSize.height,(imageHeight??0)+2)}}>
+        <div className={`sky-mask-canvas-shell sky-mask-${preview}${tool==='pan'?' is-panning':''}`}
+          style={{ width:imageWidth??'100%' }}>
           {loaded ? <>
             <canvas ref={canvas} width={loaded.width} height={loaded.height}
-              aria-label="Photo sky editor. Sky Spot Finder: click or drag a rectangle. Manual Sky Brush: paint any pixels to add to sky or keep in photograph. Freehand Lasso: draw an outline."
+              aria-label="Photo sky editor. Sky Spot Finder: click or drag a rectangle. Manual Sky Brush: paint any pixels to add to sky or keep in photograph. Freehand Lasso: draw an outline. Pinch or Ctrl plus scroll to zoom; Pan moves without editing."
               onPointerDown={pointerDown} onPointerMove={pointerMove}
               onPointerUp={pointerEnd} onPointerCancel={pointerCancel}
               onPointerLeave={()=>{if(!painting.current)setBrushCursor(null)}}
@@ -520,6 +716,7 @@ export function SkyMaskEditor({
                       strokeDasharray="9 6"/>}
               </svg>}
           </> : <div className="sky-mask-loading" role="status">{error || 'Preparing full-resolution photo…'}</div>}
+        </div>
         </div>
         </div>
         <div className="sky-mask-under-preview" role="status">{message}</div>

@@ -441,3 +441,28 @@ test('Chapter 04 star help floats above its link without reflowing the footer',(
   assert.match(studio,/From sky to keepsake/)
   assert.match(studio,/document\.addEventListener\('pointerdown',dismiss\)/)
 })
+
+test('photo polish fits both axes, supports navigation independent of editing and global undo',()=>{
+  assert.match(horizonPolish,/fitMaskView\(loaded.width,loaded.height,viewportSize.width,viewportSize.height\)/)
+  assert.match(horizonPolish,/new ResizeObserver/)
+  assert.match(horizonPolish,/event.ctrlKey.*event.metaKey/)
+  assert.match(horizonPolish,/el.addEventListener\('wheel',wheel,\{passive:false\}\)/)
+  assert.match(horizonPolish,/touchPoints.current.size>=2/)
+  assert.match(horizonPolish,/alpha.current=backup.entry.mask/)
+  assert.match(horizonPolish,/past.current=backup.past;future.current=backup.future/)
+  assert.match(horizonPolish,/window.addEventListener\('keydown',shortcut,true\)/)
+  assert.match(horizonPolish,/tool==='pan'/)
+  assert.match(horizonPolish,/onClick=\{\(\)=>setView\(\{zoom:1,anchor:null\}\)\}/)
+})
+test('horizon darkness is reversible and retained in saved artwork and drafts',()=>{
+  assert.match(horizonPolish,/Horizon darkness/)
+  assert.match(horizonPolish,/darknessRef.current=previous.darkness/)
+  assert.match(horizonPolish,/darknessRef.current=next.darkness/)
+  assert.match(horizonPolish,/pixels.data.set\(darkenHorizon\(composeSkyCutout/)
+  assert.match(horizonPolish,/onApply\(blob, mask, strength\)/)
+  assert.match(studio,/initialDarkness=\{horizonDarkness\}/)
+  assert.match(studio,/setHorizonDarkness\(clampHorizonDarkness\(p.horizonDarkness\)\)/)
+  assert.match(studio,/setHorizonDarkness\(clampHorizonDarkness\(draft.horizonDarkness\)\)/)
+  const save=studio.split('function saveMask(')[1].split('function editMoment(')[0]
+  assert.match(save,/setSavedDesign\(null\);setPreparedOrder\(null\)/)
+})

@@ -416,3 +416,50 @@ export function paintLikelySkyLine(
   }
   return changed
 }
+
+
+/** Fit the entire image within both viewport dimensions, preserving aspect ratio. */
+export function fitMaskView(width:number,height:number,viewportWidth:number,viewportHeight:number){
+  const scale=Math.min(Math.max(1,viewportWidth-4)/width,Math.max(1,viewportHeight-4)/height)
+  return {width:width*scale,height:height*scale}
+}
+export function clampMaskZoom(value:number){return Math.max(.5,Math.min(4,value))}
+export function clampHorizonDarkness(value:unknown){
+  return typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):0
+}
+
+/** Feather exposure into the retained foreground from the actual edited skyline.
+ * Alpha, original RGB and physical star coordinates are not changed. */
+export function darkenHorizon(
+  rgba:Uint8ClampedArray,alpha:Uint8ClampedArray,width:number,height:number,strength:number,
+):Uint8ClampedArray{
+  const amount=clampHorizonDarkness(strength)/100
+  if(!amount)return rgba
+  if(width<=0||height<=0||rgba.length!==width*height*4||alpha.length!==width*height)
+    throw new Error('Image dimensions do not match')
+  const radius=Math.max(2,Math.round(Math.min(width,height)*.085))
+  const distance=new Uint16Array(alpha.length)
+  distance.fill(radius)
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=y*width+x
+    if(alpha[i]<128){distance[i]=0;continue}
+    if(x>0)distance[i]=Math.min(distance[i],distance[i-1]+1)
+    if(y>0)distance[i]=Math.min(distance[i],distance[i-width]+1)
+  }
+  for(let y=height-1;y>=0;y--)for(let x=width-1;x>=0;x--){
+    const i=y*width+x
+    if(x+1<width)distance[i]=Math.min(distance[i],distance[i+1]+1)
+    if(y+1<height)distance[i]=Math.min(distance[i],distance[i+width]+1)
+  }
+  const result=new Uint8ClampedArray(rgba)
+  for(let i=0;i<alpha.length;i++){
+    if(!alpha[i]||distance[i]>=radius)continue
+    const proximity=1-distance[i]/radius
+    const feather=proximity*proximity*(3-2*proximity)
+    const j=i*4
+    const luminance=(77*rgba[j]+150*rgba[j+1]+29*rgba[j+2])/256/255
+    const factor=1-.85*amount*feather*(.25+.75*Math.sqrt(luminance))
+    for(let channel=0;channel<3;channel++)result[j+channel]=Math.round(rgba[j+channel]*factor)
+  }
+  return result
+}

@@ -189,3 +189,22 @@
  .sky-mask-quick-history button{flex:1 1 auto}
  .sky-mask-brush-settings small{width:100%}
 }
+
+/* A real fit viewport: zoom changes only the presentation, never source pixels.
+   The inner stage expands in both axes so every pixel is reachable when zoomed. */
+.sky-mask-canvas-scroll{height:clamp(200px,48dvh,600px);min-height:0;max-height:none;overflow:auto;
+  overscroll-behavior:contain;background:#0a202a;border-radius:8px;touch-action:pan-x pan-y}
+.sky-mask-canvas-stage{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.sky-mask-canvas-shell{flex:none;box-sizing:content-box;min-height:0}
+.sky-mask-canvas-shell.is-panning canvas{cursor:grab}
+.sky-mask-canvas-shell.is-panning canvas:active{cursor:grabbing}
+.sky-mask-zoom{display:flex;align-items:center;gap:7px;margin-left:auto;color:#e9dcbf}
+.sky-mask-zoom output{min-width:43px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.sky-mask-zoom button:disabled{opacity:.45;cursor:not-allowed}
+.sky-mask-view-controls{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin:0 0 9px;padding:10px 12px;
+  background:#173744;border:1px solid #496672;border-radius:8px;color:#e4ebdf}
+.sky-mask-horizon-tone{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;flex-wrap:wrap}
+.sky-mask-horizon-tone input{accent-color:#e5bc78;width:clamp(115px,20vw,250px)}
+.sky-mask-horizon-tone output{min-width:36px;font-size:12px;font-variant-numeric:tabular-nums}
+.sky-mask-view-controls small{color:#bdd2d7;font-size:11px;line-height:1.4}
+@media(max-width:700px){.sky-mask-canvas-scroll{height:clamp(190px,40dvh,420px)}.sky-mask-zoom{margin-left:0}}

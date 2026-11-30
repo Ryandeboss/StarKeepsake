@@ -89,8 +89,9 @@ test('supplier research never implies validated stock or power safety',()=>{
   assert.ok(SUPPLIER_CANDIDATES.every(s=>s.status==='LISTED_NOT_BUILD_VALIDATED'&&
     new URL(s.url).protocol==='https:'))
   assert.match(supplierCandidateFor('star_led')?.product??'',/LED3FWAW/)
-  assert.equal(supplierCandidateFor('wall_power'),null)
-  assert.equal(supplierCandidateFor('fuse'),null)
+  assert.equal(supplierCandidateFor('wall_power')?.buildValidation,'Research Candidate')
+  assert.equal(supplierCandidateFor('fuse')?.buildValidation,'Research Candidate')
+  assert.match(supplierCandidateFor('fuse')?.notes??'',/Holder only/i)
 })
 
 test('owner-only simulated orders cannot be created, listed or deleted anonymously',async()=>{

@@ -9,6 +9,8 @@ export type OrderPreferences={
   skyHeight:number; photoFit:AbovePhotoFitMode
   tone:'natural'|'indigo'|'teal'; glow:boolean
   finish:'walnut'|'oak'|'ebony'; inscription:string
+  /** Optional for older saved designs; applied to prepared foreground pixels. */
+  horizonDarkness?:number
 }
 export type OrderManifest={
   format:'starkeepsake-order-v1'; reference:string; status:'UNPAID_PREVIEW'

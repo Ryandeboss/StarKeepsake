@@ -4,6 +4,7 @@ import {
   colorRegion, changeRegionAlpha, paintAlphaLine,
   fillMaskPolygon, getAlpha, composeSkyCutout, maskWorkingDimensions,
   decontaminateWhiteFringe, refineThinBranchFringes,
+  fitMaskView, clampMaskZoom, clampHorizonDarkness, darkenHorizon,
 } from '../src/skyMaskMath.ts'
 import { maskWhiteSkyPixels } from '../src/skyCutout.ts'
 
@@ -311,4 +312,37 @@ test('manual brush supports single-click and continuous drag regardless of color
   paintAlphaLine(mask,pixels,w,h,5,5,15,15,1.5,false)
   assert.equal(mask[10*w+10],0,'a drag fills between pointer events')
   assert.equal(mask[5*w+15],255,'diagonal brush does not alter distant pixels')
+})
+
+test('fit zoom contains portrait and landscape photos in both viewport axes',()=>{
+  const portrait=fitMaskView(1200,1800,900,500)
+  assert.equal(portrait.height,496)
+  assert.ok(portrait.width<900)
+  const landscape=fitMaskView(1800,900,400,600)
+  assert.equal(landscape.width,396)
+  assert.equal(landscape.height,198)
+  assert.equal(clampMaskZoom(.1),.5)
+  assert.equal(clampMaskZoom(20),4)
+})
+test('horizon adjustment follows mask edges, preserves alpha and distant foreground',()=>{
+  const width=100,height=100
+  const original=new Uint8ClampedArray(width*height*4).fill(220)
+  const mask=new Uint8ClampedArray(width*height).fill(255)
+  for(let y=0;y<40;y++)for(let x=0;x<width;x++)mask[y*width+x]=0
+  for(let i=0;i<mask.length;i++)original[i*4+3]=mask[i]
+  const untouched=new Uint8ClampedArray(original)
+  const at=(x,y)=>(y*width+x)*4
+  assert.deepEqual(darkenHorizon(original,mask,width,height,0),original)
+  const middle=darkenHorizon(original,mask,width,height,50)
+  const full=darkenHorizon(original,mask,width,height,100)
+  assert.ok(full[at(50,40)]<middle[at(50,40)])
+  assert.ok(middle[at(50,40)]<220)
+  assert.ok(full[at(50,40)]<full[at(50,44)])
+  assert.equal(full[at(50,80)],220)
+  assert.equal(full[at(50,20)],220)
+  assert.deepEqual(getAlpha(full),mask)
+  assert.deepEqual(original,untouched)
+  assert.deepEqual(darkenHorizon(original,new Uint8ClampedArray(mask.length).fill(255),width,height,100),original)
+  assert.equal(clampHorizonDarkness(undefined),0)
+  assert.equal(clampHorizonDarkness(140),100)
 })

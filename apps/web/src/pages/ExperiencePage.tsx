@@ -24,7 +24,7 @@ import { suggestedObserverHeading } from '../skyImmersiveData'
 import { wrapWorkshopHeading, clampWorkshopPitch } from '../skyWorkshopMath'
 import { skyAboveArtworkAspect } from '../frameSkyBalance'
 import { makePhysicalView } from '../physicalStarView'
-import { maskWorkingDimensions } from '../skyMaskMath'
+import { maskWorkingDimensions, clampHorizonDarkness } from '../skyMaskMath'
 import { physicalToggleError } from '../physicalStarSelection'
 import { countPhysicalLeds } from '../physicalStarParity'
 import type { AbovePhotoFitMode } from '../frameSkyBalance'
@@ -179,6 +179,7 @@ export function ExperiencePage() {
   const [placement,setPlacement]=useState<Placement>('within')
   const [cutoutUrl,setCutoutUrl]=useState('')
   const [savedAlpha,setSavedAlpha]=useState<Uint8ClampedArray|null>(null)
+  const [horizonDarkness,setHorizonDarkness]=useState(0)
   const [showPolishGuide,setShowPolishGuide]=useState(true)
   const [showPerspectiveGuide,setShowPerspectiveGuide]=useState(true)
   const [date,setDate]=useState('')
@@ -348,6 +349,7 @@ export function ExperiencePage() {
         setCutoutUrl(foregroundUrl)
         setOverlayUrl('')
         setSavedAlpha(restoredMask)
+        setHorizonDarkness(clampHorizonDarkness(p.horizonDarkness))
         setDetected(null)
         setDimensions({width,height})
         setPlacement(p.layout)
@@ -418,6 +420,7 @@ export function ExperiencePage() {
         setCutoutUrl(cutoutUrl);setOverlayUrl(overlayUrl)
         setDimensions(draft.dimensions);setDetected(draft.detected)
         setSavedAlpha(draft.savedAlpha)
+        setHorizonDarkness(clampHorizonDarkness(draft.horizonDarkness))
         setDesign(draft.design)
         setPhysicalRestoreId(0)
         setPlacement(draft.placement);setShowMask(draft.showMask)
@@ -462,7 +465,7 @@ export function ExperiencePage() {
           if(canceled)return
           const draft:LocalWorkshopDraft={
             version:1,savedAtMs:Date.now(),photo,
-            dimensions,design:activeDesign,stage,placement,detected,cutout,savedAlpha,showMask,
+            dimensions,design:activeDesign,stage,placement,detected,cutout,savedAlpha,horizonDarkness,showMask,
             date,time,unknownTime,query,selected,offline,heading,pitch,fov,
             skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,finish,room,inscription,
           }
@@ -475,7 +478,7 @@ export function ExperiencePage() {
     },240)
     return ()=>{canceled=true;window.clearTimeout(timer)}
   },[draftReady,restoreBusy,photo,dimensions,activeDesign,stage,placement,detected,
-      cutoutUrl,savedAlpha,showMask,date,time,unknownTime,query,selected,offline,
+      cutoutUrl,savedAlpha,horizonDarkness,showMask,date,time,unknownTime,query,selected,offline,
       heading,pitch,fov,skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,
       finish,room,inscription])
 
@@ -486,6 +489,7 @@ export function ExperiencePage() {
     const preferences={
       layout:placement,heading,pitch,fov,skyHeight:skyPercent,
       photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
+      ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
     }
     const currentSignature=designSnapshotSignature({design:activeDesign,preferences,
       photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -494,7 +498,7 @@ export function ExperiencePage() {
     if(current?.designId===savedDesign.receipt.designId)
       window.history.replaceState(null,'',window.location.pathname+window.location.search)
   },[draftReady,restoreBusy,savedDesign,placement,heading,pitch,fov,skyPercent,
-      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl])
+      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness])
 
   async function discardLocalDraft(){
     if(!window.confirm('Discard this local photo and all unsaved workshop changes? A separately saved design link will still work.'))return
@@ -578,6 +582,7 @@ export function ExperiencePage() {
     setOverlayUrl('')
     setCutoutUrl('')
     setSavedAlpha(null)
+    setHorizonDarkness(0)
     setDimensions(null)
     setDetected(null)
     setPlacement('above') // No positive sky detection yet: safer initial composition.
@@ -647,12 +652,16 @@ export function ExperiencePage() {
     setChapterNotice(null)
     setStage(placement==='within'?'refine':'moment')
   }
-  function saveMask(blob:Blob,alpha:Uint8ClampedArray){
+  function saveMask(blob:Blob,alpha:Uint8ClampedArray,darkness:number){
     if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
     const url=URL.createObjectURL(blob)
     cutoutObject.current=url
     setCutoutUrl(url)
     setSavedAlpha(alpha)
+    setHorizonDarkness(darkness)
+    // A new foreground raster must never reuse an already frozen Design ID.
+    setSavedDesign(null);setPreparedOrder(null)
+    if(parseDesignLink(window.location.hash))window.history.replaceState(null,'',window.location.pathname+window.location.search)
     setStage('moment')
   }
   function editMoment(){
@@ -778,6 +787,7 @@ export function ExperiencePage() {
   const orderPreferences:OrderPreferences={
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
+      ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
   }
   const snapshotSignature=designSnapshotSignature({design:activeDesign,preferences:orderPreferences,
     photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -1765,7 +1775,7 @@ export function ExperiencePage() {
     </main>
     <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER · PREVIEW</span></footer>
     {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo}
-      initialMask={savedAlpha} detectedMask={detected}
+      initialMask={savedAlpha} initialDarkness={horizonDarkness} detectedMask={detected}
       showPolishGuide={showPolishGuide} onDismissPolishGuide={()=>setShowPolishGuide(false)}
       onChapterNavigate={goToChapter} chapterNotice={chapterNotice}
       onApply={saveMask} onClose={()=>setStage('choice')}/>}

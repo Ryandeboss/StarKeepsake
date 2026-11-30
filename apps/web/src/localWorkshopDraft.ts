@@ -21,6 +21,7 @@ export type LocalWorkshopDraft = {
   detected: WorkshopDetection|null
   cutout: Blob|null
   savedAlpha: Uint8ClampedArray|null
+  horizonDarkness?: number
   showMask: boolean
   date: string
   time: string
