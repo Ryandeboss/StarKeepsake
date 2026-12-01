@@ -25,7 +25,6 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
   },[])
   useEffect(()=>{
     if(!open)return
-    setAvailable(null);setStatusError('')
     const controller=new AbortController()
     const timer=window.setTimeout(()=>{
       controller.abort()
@@ -44,11 +43,20 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
     return ()=>{clearTimeout(timer);controller.abort()}
   },[open,adminKey,statusRevision])
   useEffect(()=>{
+    let disposed=false
     const url=photo?URL.createObjectURL(photo):''
-    setOriginal(url)
-    return ()=>{if(url)URL.revokeObjectURL(url)}
+    // Publish the preview after effect setup, and never publish a revoked URL.
+    queueMicrotask(()=>{if(!disposed)setOriginal(url)})
+    return ()=>{disposed=true;if(url)URL.revokeObjectURL(url)}
   },[photo])
   useEffect(()=>()=>{if(result)URL.revokeObjectURL(result)},[result])
+  function retryStatus(){
+    setAvailable(null);setStatusError('');setStatusRevision(v=>v+1)
+  }
+  function toggleLab(){
+    if(!open){setAvailable(null);setStatusError('')}
+    setOpen(v=>!v)
+  }
   function select(file:File|null){
     if(busyRef.current)return
     setPhoto(null);setResult('');setConsent(false);setDimensions(null);setMessage('')
@@ -84,12 +92,12 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
     }finally{clearTimeout(timer);busyRef.current=false;request.current=null;if(active.current)setBusy(false)}
   }
   return <section className={'owner-relight-lab'+(embedded?' is-embedded':'')}>
-    {!embedded&&<button type="button" className="production-ghost" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>AI relighting lab {open?'−':'+'}</button>}
+    {!embedded&&<button type="button" className="production-ghost" aria-expanded={open} onClick={toggleLab}>AI relighting lab {open?'−':'+'}</button>}
     {open&&<div className="owner-relight-body">
       <h2>{embedded?'Preview AI night relighting':'Owner-only lighting tests'}</h2>
       <p>{embedded?'Preview actual AI lighting on the photo already in your workshop. Owner test only; it does not replace your current photograph.':'Compare actual AI output before offering the paid upgrade. Test photos only; nothing here changes customer designs, orders or Etsy prices.'}</p>
       <p role="status">{statusError|| (available===null?'Checking test service…':available?'Test service enabled. Each generation uses paid Fal credits.':'Test service disabled: verify Relighting__OwnerTestEnabled=true and the Fal__ApiKey secret reference in the active Azure API revision.')}</p>
-      {available!==true&&<button type="button" className="production-ghost" disabled={busy||(available===null&&!statusError)} onClick={()=>setStatusRevision(v=>v+1)}>Check AI service again</button>}
+      {available!==true&&<button type="button" className="production-ghost" disabled={busy||(available===null&&!statusError)} onClick={retryStatus}>Check AI service again</button>}
       {sourcePhoto?<p>Using your current workshop photo: {sourcePhoto.name}</p>:<label>Test photograph<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>select(e.target.files?.[0]??null)}/></label>}
       {photo&&!validPhoto&&<p role="alert">This photo must be JPG, PNG or WebP and no larger than 8 MB for the current AI service.</p>}
       <label>Lighting style<select value={style} disabled={busy} onChange={e=>setStyle(e.target.value as RelightStyle)}>{RELIGHT_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
