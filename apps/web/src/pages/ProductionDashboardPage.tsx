@@ -13,6 +13,7 @@ import {parseDesignLink} from '../savedDesign'
 import type {LoadedDesign} from '../savedDesign'
 import {buildManufacturingJobPlan} from '../manufacturingJobPlan'
 import { SampleProductionOrder } from './SampleProductionOrder'
+import { OwnerRelightLab } from './OwnerRelightLab'
 
 type Receipt = {
   shop_id: number
@@ -887,6 +888,7 @@ export function ProductionDashboardPage() {
           })}
           {!selectedRow.items.length && <p>There are no Etsy transactions saved for this receipt yet.</p>}
         </section>}
+        <OwnerRelightLab adminKey={key}/>
         <MaterialsPanel adminKey={key} />
         <ProcurementPanel adminKey={key} />
         <p className="production-footnote">This studio never places purchases, changes Etsy orders,

@@ -35,6 +35,11 @@ builder.Services.AddHttpClient<SkyMaskClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(90);
 });
 
+builder.Services.AddHttpClient<RelightClient>(client => client.Timeout = TimeSpan.FromSeconds(125))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+// Keep provider headers and payloads out of request logs.
+builder.Logging.AddFilter("System.Net.Http.HttpClient.RelightClient", LogLevel.Warning);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("web", policy =>
@@ -202,6 +207,7 @@ var deploymentCommitSha = builder.Configuration["Deployment:CommitSha"] ?? "unkn
 app.UseCors("web");
 app.UseRateLimiter();
 app.MapDesignPersistenceEndpoints();
+app.MapRelightEndpoints();
 app.MapEtsyConnectionEndpoints();
 app.MapEtsyProductionEndpoints();
 app.MapMaterialPlanningEndpoints();

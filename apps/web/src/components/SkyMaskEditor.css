@@ -218,3 +218,16 @@
 .sky-mask-subject-actions{width:100%;color:#bfdbcf}
 .sky-mask-subject-actions small{font-size:11px}
 .sky-mask-brush-cursor.is-protection{background:#26eb9650;border-color:#9fffd0}
+
+.sky-mask-polish-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.sky-mask-polish-card{display:grid;align-content:start;gap:5px;padding:12px 15px;border:1px solid #45616d;border-radius:8px;background:#12313d;color:#e6ece7}
+.sky-mask-polish-card.is-included{border-color:#b69b6c}
+.sky-mask-polish-card>span{font-size:10px;letter-spacing:.08em;color:#e3c58d}
+.sky-mask-polish-card>strong{font-size:16px}
+.sky-mask-polish-card small{font-size:12px;color:#c4d4d7;line-height:1.45}
+.sky-mask-polish-card button{justify-self:start;background:none;border:0;color:#e5c78e;padding:4px 0;font-size:13px;cursor:pointer;text-align:left}
+.sky-mask-premium-details{display:grid;gap:7px;margin-top:4px;border-top:1px solid #45616d;padding-top:8px}
+.sky-mask-premium-details>div{display:grid;gap:2px}
+.sky-mask-premium-details b,.sky-mask-premium-details p{font-size:13px}
+.sky-mask-premium-details p{margin:3px 0}
+@media(max-width:650px){.sky-mask-polish-options{grid-template-columns:1fr}.sky-mask-polish-card{padding:9px 12px}}

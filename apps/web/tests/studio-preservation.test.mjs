@@ -499,3 +499,18 @@ test('subject protection is separately editable, local, undoable and saved',()=>
   assert.match(local,/loadModel\(\)\).segment\(canvas\)/)
   assert.doesNotMatch(local,/fetch\(|fal.run/)
 })
+
+test('premium lighting remains optional and unavailable to customers until paid entitlement exists',()=>{
+  const options=file('../src/components/PolishOptions.tsx')
+  const policy=file('../src/relighting.ts')
+  const owner=file('../src/pages/OwnerRelightLab.tsx')
+  assert.match(horizonPolish,/<PolishOptions\/>/)
+  assert.match(options,/INCLUDED · FREE/)
+  assert.match(options,/Not available for purchase yet/)
+  assert.match(policy,/customerAvailable:false/)
+  assert.doesNotMatch(options,/fetch\(|\/api\/admin|checkout|onApply/)
+  assert.match(owner,/\/api\/admin\/relight\/test/)
+  assert.match(owner,/!available\|\|!photo\|\|!consent\|\|busy/)
+  assert.match(owner,/evaluation only/)
+  assert.match(dashboard,/<OwnerRelightLab adminKey=\{key\}\/>/)
+})

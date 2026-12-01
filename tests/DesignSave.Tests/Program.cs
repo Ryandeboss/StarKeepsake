@@ -67,3 +67,16 @@ Check(summaryJson.Contains("SK-0123456789ABCDEF") &&
     !summaryJson.Contains("location") && !summaryJson.Contains("photo"),
     "owner summary contains only non-sensitive design fields");
 Console.WriteLine("All M1 design contract tests passed.");
+
+Check(RelightClient.PromptFor("moonlight") is not null &&
+    RelightClient.PromptFor("blue_hour") is not null && RelightClient.PromptFor("midnight") is not null &&
+    RelightClient.PromptFor("https://example.com") is null, "relight model styles are allowlisted");
+var relightPng = new byte[]{137,80,78,71,13,10,26,10,1};
+using (var good = JsonDocument.Parse(JsonSerializer.Serialize(new {images=new[]{new {url="data:image/png;base64,"+Convert.ToBase64String(relightPng)}}})))
+    Check(RelightClient.DecodeResult(good.RootElement).SequenceEqual(relightPng), "inline PNG accepted");
+foreach (var invalidUrl in new[]{"https://example.com/image.png","data:image/png;base64,invalid!"}){
+    using var invalid = JsonDocument.Parse(JsonSerializer.Serialize(new {images=new[]{new {url=invalidUrl}}}));
+    var rejected=false;
+    try{RelightClient.DecodeResult(invalid.RootElement);}catch(InvalidDataException){rejected=true;}
+    Check(rejected,"untrusted URL or invalid inline data rejected");
+}
