@@ -696,7 +696,7 @@ export function SkyMaskEditor({
         </div>
         <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor">✕</button>
       </header>
-      <PolishOptions/>
+      <PolishOptions file={file}/>
       <div className="sky-mask-intro" role="status">
         {editProtection?'Subject protection — green means protected from both darkness adjustments. Use brush, lasso or local AI.':tool==='smart'
           ? '01 · Sky Spot Finder — click a likely sky pocket or drag a rectangle. The color-aware cleanup favors sky and leaves darker branches intact.'

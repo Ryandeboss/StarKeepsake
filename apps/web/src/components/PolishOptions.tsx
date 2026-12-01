@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { RELIGHT_OFFER, RELIGHT_STYLES, relightPrice } from '../relighting'
+import { OwnerRelightLab } from '../pages/OwnerRelightLab'
 
-/** The paid path stays informational until trusted Etsy payment and asset
- * approval are implemented. Never upload photos or call a paid model here. */
-export function PolishOptions(){
+/** Public purchase remains locked. A query flag reveals the owner test UI,
+ * but only server-side admin authorization and consent permit provider calls. */
+export function PolishOptions({file}:{file:File}){
   const [expanded,setExpanded]=useState(false)
+  const [enteredKey,setEnteredKey]=useState('')
+  const [testKey,setTestKey]=useState('')
+  const ownerTest=new URLSearchParams(window.location.search).get('relightTest')==='1'
   return <section className="sky-mask-polish-options" aria-label="Photo polish options">
     <div className="sky-mask-polish-card is-included">
       <span>INCLUDED · FREE</span>
@@ -23,6 +27,16 @@ export function PolishOptions(){
         <p>Planned price: {relightPrice()} for {RELIGHT_OFFER.renders} render. Not available for purchase yet.</p>
         <small>Premium AI may alter photograph details. The original will remain available, and you can keep using the free tools.</small>
       </div>}
+      {ownerTest&&<div className="sky-mask-owner-auth">
+        {!testKey?<form onSubmit={event=>{event.preventDefault();setTestKey(enteredKey.trim());setEnteredKey('')}}>
+          <label>Owner test access
+            <input type="password" autoComplete="off" value={enteredKey} required
+              onChange={event=>setEnteredKey(event.target.value)} placeholder="Production Studio admin key"/>
+          </label>
+          <button type="submit" disabled={!enteredKey.trim()}>Unlock test controls</button>
+        </form>:<button type="button" onClick={()=>setTestKey('')}>Close owner test</button>}
+      </div>}
     </div>
+    {ownerTest&&testKey&&<div className="sky-mask-inline-relight"><OwnerRelightLab adminKey={testKey} sourcePhoto={file} embedded/></div>}
   </section>
 }
