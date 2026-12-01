@@ -528,3 +528,13 @@ test('owner can request real AI preview inside customer polish without a second 
   assert.match(owner,/X-Starkeepsake-Admin-Key/)
   assert.match(owner,/does not replace your current photograph/)
 })
+
+test('relight consent is independent of provider availability but paid generation stays gated',()=>{
+  const owner=file('../src/pages/OwnerRelightLab.tsx')
+  assert.match(owner,/checked=\{consent\} disabled=\{busy\|\|!photo\}/)
+  assert.match(owner,/disabled=\{!available\|\|!photo\|\|!consent\|\|busy\|\|!validPhoto\}/)
+  assert.match(owner,/if\(!available\|\|!photo\|\|!validPhoto\|\|!consent\|\|busyRef.current\)return/)
+  assert.match(owner,/Check AI service again/)
+  assert.match(owner,/Relighting__OwnerTestEnabled=true/)
+  assert.match(owner,/r.status===401\|\|r.status===403/)
+})

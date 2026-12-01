@@ -7,6 +7,7 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
   const [open,setOpen]=useState(embedded)
   const [available,setAvailable]=useState<boolean|null>(null)
   const [statusError,setStatusError]=useState('')
+  const [statusRevision,setStatusRevision]=useState(0)
   const [photo,setPhoto]=useState<File|null>(sourcePhoto??null)
   const [original,setOriginal]=useState('')
   const [result,setResult]=useState('')
@@ -26,12 +27,22 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
     if(!open)return
     setAvailable(null);setStatusError('')
     const controller=new AbortController()
+    const timer=window.setTimeout(()=>{
+      controller.abort()
+      setStatusError('AI service status check timed out. Check the Azure API and retry.')
+    },15000)
     fetch(BASE+'/api/admin/relight/status',{headers:{'X-Starkeepsake-Admin-Key':adminKey},cache:'no-store',signal:controller.signal})
-      .then(async r=>{if(!r.ok)throw Error();return await r.json() as {available:boolean}})
+      .then(async r=>{
+        if(r.status===401||r.status===403)throw Error('Owner access was rejected. Close the owner test and enter your Production Studio admin key again.')
+        if(r.status===429)throw Error('Too many status requests. Retry later.')
+        if(!r.ok)throw Error('AI service status returned HTTP '+r.status+'. Check the Azure API deployment.')
+        return await r.json() as {available:boolean}
+      })
       .then(v=>{if(!controller.signal.aborted){setAvailable(v.available===true);setStatusError('')}})
-      .catch(()=>{if(!controller.signal.aborted)setStatusError('Test service is unavailable or has not been deployed.')})
-    return ()=>controller.abort()
-  },[open,adminKey])
+      .catch(error=>{if(!controller.signal.aborted)setStatusError(error instanceof Error&&error.message!=='Failed to fetch'?error.message:'Could not reach the Azure AI service. Check the connection and retry.')})
+      .finally(()=>clearTimeout(timer))
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[open,adminKey,statusRevision])
   useEffect(()=>{
     const url=photo?URL.createObjectURL(photo):''
     setOriginal(url)
@@ -77,11 +88,13 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false}:{adminKey:
     {open&&<div className="owner-relight-body">
       <h2>{embedded?'Preview AI night relighting':'Owner-only lighting tests'}</h2>
       <p>{embedded?'Preview actual AI lighting on the photo already in your workshop. Owner test only; it does not replace your current photograph.':'Compare actual AI output before offering the paid upgrade. Test photos only; nothing here changes customer designs, orders or Etsy prices.'}</p>
-      <p role="status">{statusError|| (available===null?'Checking test service…':available?'Test service enabled. Each generation uses paid Fal credits.':'Test service disabled. Enable Relighting:OwnerTestEnabled on the API after reviewing cost and privacy.')}</p>
+      <p role="status">{statusError|| (available===null?'Checking test service…':available?'Test service enabled. Each generation uses paid Fal credits.':'Test service disabled: verify Relighting__OwnerTestEnabled=true and the Fal__ApiKey secret reference in the active Azure API revision.')}</p>
+      {available!==true&&<button type="button" className="production-ghost" disabled={busy||(available===null&&!statusError)} onClick={()=>setStatusRevision(v=>v+1)}>Check AI service again</button>}
       {sourcePhoto?<p>Using your current workshop photo: {sourcePhoto.name}</p>:<label>Test photograph<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>select(e.target.files?.[0]??null)}/></label>}
       {photo&&!validPhoto&&<p role="alert">This photo must be JPG, PNG or WebP and no larger than 8 MB for the current AI service.</p>}
       <label>Lighting style<select value={style} disabled={busy} onChange={e=>setStyle(e.target.value as RelightStyle)}>{RELIGHT_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-      <label className="owner-relight-consent"><input type="checkbox" checked={consent} disabled={busy||!available||!validPhoto} onChange={e=>setConsent(e.target.checked)}/> I have permission to send this photo to Fal for one paid test. The image may be changed by generative AI.</label>
+      <label className="owner-relight-consent"><input type="checkbox" checked={consent} disabled={busy||!photo} onChange={e=>setConsent(e.target.checked)}/> I have permission to send this photo to Fal for one paid test. The image may be changed by generative AI.</label>
+      <p role="status">{busy?'Generation in progress.':!photo?'Choose a photograph to continue.':!validPhoto?'Generation blocked: choose a supported photo no larger than 8 MB.':available!==true?'You may confirm permission now, but generation stays locked until the AI service is enabled and reachable.':!consent?'Confirm permission to enable generation.':'Ready for one paid test.'}</p>
       <button type="button" className="production-ghost" disabled={!available||!photo||!consent||busy||!validPhoto} onClick={()=>void generate()}>{busy?'Generating…':'Generate one test preview'}</button>
       {message&&<p role="status">{message}</p>}
       {original&&<div className="owner-relight-compare">
