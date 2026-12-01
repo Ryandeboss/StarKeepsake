@@ -14,11 +14,14 @@ export type OrderPreferences={
   reflectionDarkness?:number
   reflectionProtectCenter?:boolean
   subjectProtectionMask?:string
+  photoSource?:'relit'
+  relightingStyle?:'blue_hour'|'moonlight'|'midnight'
 }
 export type OrderManifest={
   format:'starkeepsake-order-v1'; reference:string; status:'UNPAID_PREVIEW'
   generatedAt:string; design:DesignSpec; preferences:OrderPreferences
   original:{name:string;bytes:number;mime:string}
+  relit?:{name:string;bytes:number;mime:string}
   /** Historical website estimate only; not proof of payment or the Etsy sale price. */
   pricing?:{priceCents:number;currency:'USD';mode:'planning'|'catalog';
     revision:string;updatedAtUtc:string|null;binding:false}
@@ -81,7 +84,7 @@ function crc(bytes:Uint8Array):number{
 }
 /** Uncompressed ZIP (no dependencies): complete data and raw photo retained. */
 export function zipFiles(files:{name:string;data:Uint8Array}[]):Uint8Array{
-  if(!files.length||files.length>20)throw Error('Invalid ZIP file count.')
+  if(!files.length||files.length>24)throw Error('Invalid ZIP file count.')
   const local:Uint8Array[]=[],central:Uint8Array[]=[]
   let offset=0
   for(const {name,data} of files){

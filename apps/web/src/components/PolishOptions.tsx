@@ -1,19 +1,29 @@
 import { useState } from 'react'
-import { RELIGHT_OFFER, RELIGHT_STYLES, relightPrice } from '../relighting'
+import { RELIGHT_OFFER, RELIGHT_STYLES, relightPrice, type RelightStyle } from '../relighting'
 import { OwnerRelightLab } from '../pages/OwnerRelightLab'
 
 /** Public purchase remains locked. A query flag reveals the owner test UI,
  * but only server-side admin authorization and consent permit provider calls. */
-export function PolishOptions({file}:{file:File}){
+export function PolishOptions({file,relightingStyle,onUseResult,onRestoreOriginal}:{file:File;relightingStyle?:RelightStyle;onUseResult:(blob:Blob,style:RelightStyle)=>Promise<void>;onRestoreOriginal:()=>Promise<void>}){
   const [expanded,setExpanded]=useState(false)
   const [enteredKey,setEnteredKey]=useState('')
   const [testKey,setTestKey]=useState('')
+  const [restoring,setRestoring]=useState(false)
+  const [restoreError,setRestoreError]=useState('')
+  async function restore(){
+    setRestoring(true);setRestoreError('')
+    try{await onRestoreOriginal()}catch(error){setRestoreError(error instanceof Error?error.message:'Could not restore the original.')}
+    finally{setRestoring(false)}
+  }
   const ownerTest=new URLSearchParams(window.location.search).get('relightTest')==='1'
   return <section className="sky-mask-polish-options" aria-label="Photo polish options">
     <div className="sky-mask-polish-card is-included">
       <span>INCLUDED · FREE</span>
       <strong>Standard photo polish</strong>
       <small>Sky cleanup, darkness sliders, AI subject detection and manual protection.</small>
+      {relightingStyle&&<><small role="status">AI {RELIGHT_STYLES.find(style=>style.id===relightingStyle)?.label} version selected. Continue polishing below.</small>
+        <button type="button" disabled={restoring} onClick={()=>void restore()}>{restoring?'Restoring…':'Return to original photograph'}</button>
+        {restoreError&&<small role="alert">{restoreError}</small>}</>}
     </div>
     <div className="sky-mask-polish-card">
       <span>OPTIONAL UPGRADE · IN DEVELOPMENT</span>
@@ -37,6 +47,6 @@ export function PolishOptions({file}:{file:File}){
         </form>:<button type="button" onClick={()=>setTestKey('')}>Close owner test</button>}
       </div>}
     </div>
-    {ownerTest&&testKey&&<div className="sky-mask-inline-relight"><OwnerRelightLab adminKey={testKey} sourcePhoto={file} embedded/></div>}
+    {ownerTest&&testKey&&<div className="sky-mask-inline-relight"><OwnerRelightLab adminKey={testKey} sourcePhoto={file} embedded onUseResult={onUseResult}/></div>}
   </section>
 }

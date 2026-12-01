@@ -188,6 +188,7 @@ async function exportPrintVariant(trim:HTMLCanvasElement,spec:PrintSpecification
 export async function createCustomerPacket(input:{
   design:DesignSpec;prefs:OrderPreferences;photo:File;photoUrl:string;cutoutUrl:string;savedDesignId?:string;
   quote?:FrameQuote|null;
+  originalPhoto?:File;
 }):Promise<{manifest:OrderManifest;zip:Blob;sheet:Blob;prepared:Blob|null;
   printVariants:Record<PrintVariantId,Blob>}>{
   if(!input.design.astronomy||!input.design.moment.location)throw Error('Finish the workshop first.')
@@ -198,8 +199,13 @@ export async function createCustomerPacket(input:{
   const photo=new Uint8Array(await input.photo.arrayBuffer())
   // Server-assigned Design ID supersedes a local packet-only checksum when saved.
   const reference=input.savedDesignId??await orderReference(input.design,input.prefs,photo)
-  const original={name:input.photo.name,bytes:input.photo.size,mime:input.photo.type}
+  const originalFile=input.originalPhoto??input.photo
+  const original={name:originalFile.name,bytes:originalFile.size,mime:originalFile.type}
   const manifest=makeOrderManifest(reference,input.design,input.prefs,original,new Date().toISOString())
+  if(input.prefs.photoSource==='relit'){
+    manifest.relit={name:input.photo.name,bytes:input.photo.size,mime:input.photo.type}
+    manifest.expectedFiles.push('relit-photo.png')
+  }
   manifest.manufacturing={
     print:printSpecification(input.design.physicalArtwork.widthMm,
       input.design.physicalArtwork.heightMm),
@@ -278,7 +284,7 @@ export async function createCustomerPacket(input:{
     {name:'photo-quality-report.json',data:encoder.encode(JSON.stringify(quality,null,2))},
     ...makerFiles,
     ...variantFiles,
-    {name:manifest.expectedFiles[1],data:photo},
+    {name:manifest.expectedFiles[1],data:new Uint8Array(await originalFile.arrayBuffer())},
     {name:'HOW-TO-ORDER.txt',data:encoder.encode([
       'STARKEEP SAKE · DESIGN REFERENCE '+reference,
       'This packet does not place an order and no payment has been taken.',
@@ -308,6 +314,7 @@ export async function createCustomerPacket(input:{
       'The maker must verify that Etsy marks the order paid before assembly.',
     ].join('\n'))},
   ]
+  if(manifest.relit)content.push({name:'relit-photo.png',data:photo})
   if(foreground)content.push({name:'prepared-foreground.png',
     data:new Uint8Array(await foreground.arrayBuffer())})
   const bytes=zipFiles(content)

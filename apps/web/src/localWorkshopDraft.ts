@@ -2,6 +2,7 @@ import type { DesignSpec } from './designSpec'
 import type { LocationCandidate } from './api'
 import type { WorkshopDetection } from './skyBlend'
 import type { RoomScene } from './components/HomeShowroomOptions'
+import type { RelightStyle } from './relighting'
 import type { AbovePhotoFitMode } from './frameSkyBalance'
 
 const DB_NAME = 'starkeepsake-local-workshop'
@@ -14,6 +15,8 @@ export type LocalWorkshopDraft = {
   version: 1
   savedAtMs: number
   photo: Blob
+  originalPhoto?: Blob
+  relightingStyle?: RelightStyle
   design: DesignSpec
   stage: DraftStage
   dimensions: {width:number;height:number}
@@ -62,6 +65,7 @@ export function isUsableLocalDraft(value: unknown, now=Date.now()): value is Loc
     now-d.savedAtMs<=MAX_AGE_MS && d.photo instanceof Blob &&
     d.photo.size>0 && d.photo.size<=MAX_PHOTO_BYTES &&
     ['image/jpeg','image/png','image/webp'].includes(d.photo.type) &&
+    ((!d.originalPhoto&&!d.relightingStyle)||(d.originalPhoto instanceof Blob&&d.originalPhoto.size>0&&d.originalPhoto.size<=MAX_PHOTO_BYTES&&['image/jpeg','image/png','image/webp'].includes(d.originalPhoto.type)&&['blue_hour','moonlight','midnight'].includes(d.relightingStyle??''))) &&
     !!d.dimensions && Number.isFinite(d.dimensions.width) &&
     Number.isFinite(d.dimensions.height) &&
     d.dimensions.width>0 && d.dimensions.height>0 &&

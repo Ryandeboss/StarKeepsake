@@ -80,3 +80,9 @@ foreach (var invalidUrl in new[]{"https://example.com/image.png","data:image/png
     try{RelightClient.DecodeResult(invalid.RootElement);}catch(InvalidDataException){rejected=true;}
     Check(rejected,"untrusted URL or invalid inline data rejected");
 }
+
+Check(DesignSecurity.ValidRelitSelection("{}",false),"legacy design needs no AI asset");
+Check(!DesignSecurity.ValidRelitSelection("{}",true),"unexpected AI asset rejected");
+Check(DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"moonlight\"}",true),"accepted AI version metadata and asset match");
+Check(!DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"moonlight\"}",false),"missing accepted AI asset rejected");
+Check(!DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"arbitrary\"}",true),"invalid AI style rejected");

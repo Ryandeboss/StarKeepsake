@@ -35,7 +35,7 @@ public static class DesignSecurity
 {
     public const int MaxImageBytes = 10 * 1024 * 1024;
     public const int MaxJsonBytes = 1024 * 1024;
-    public const long MaxRequestBytes = 23L * 1024 * 1024;
+    public const long MaxRequestBytes = 33L * 1024 * 1024;
 
     public static string NewId() => "SK-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
     public static string NewAccessKey() =>
@@ -62,6 +62,19 @@ public static class DesignSecurity
                 Encoding.ASCII.GetString(data, 8, 4) == "WEBP",
             _ => false
         };
+    }
+
+    public static bool ValidRelitSelection(string preferencesJson, bool hasRelit)
+    {
+        try {
+            using var doc=JsonDocument.Parse(preferencesJson);
+            var p=doc.RootElement;
+            var selected=p.TryGetProperty("photoSource",out var source);
+            if(!selected)return !hasRelit&&!p.TryGetProperty("relightingStyle",out _);
+            return hasRelit&&source.ValueKind==JsonValueKind.String&&source.GetString()=="relit"&&
+                p.TryGetProperty("relightingStyle",out var style)&&style.ValueKind==JsonValueKind.String&&
+                style.GetString() is "blue_hour" or "moonlight" or "midnight";
+        }catch(JsonException){return false;}catch(InvalidOperationException){return false;}
     }
 
     // Validity for the M1 preview, not approval for physical manufacture.
@@ -187,8 +200,11 @@ public sealed class DesignRepository
 
     public async Task<(string Id, string Key, DateTimeOffset CreatedUtc)> SaveAsync(
         string designJson, string preferencesJson, IFormFile photo,
-        IFormFile? foreground, CancellationToken ct)
+        IFormFile? foreground, CancellationToken ct, IFormFile? relit = null)
     {
+        if(!DesignSecurity.ValidRelitSelection(preferencesJson,relit is not null))throw new InvalidDataException("Invalid AI photo selection.");
+        byte[]? relitBytes=relit is null?null:await ReadImage(relit,ct);
+        if(relit is not null&&relit.ContentType!="image/png")throw new InvalidDataException("AI photo must be PNG.");
         var photoBytes = await ReadImage(photo, ct);
         byte[]? foregroundBytes = foreground is null ? null : await ReadImage(foreground, ct);
         if (foreground is not null && foreground.ContentType != "image/png")
@@ -203,6 +219,7 @@ public sealed class DesignRepository
         var preferencesPayload = JsonSerializer.Deserialize<JsonElement>(preferencesJson);
         var uploadedOriginal = false;
         var uploadedForeground = false;
+        var uploadedRelit = false;
         var insertStarted = false;
         try
         {
@@ -212,6 +229,11 @@ public sealed class DesignRepository
             {
                 await UploadImageAsync(id, "foreground", foregroundBytes, "image/png", ct);
                 uploadedForeground = true;
+            }
+
+            if(relitBytes is not null){
+                await UploadImageAsync(id,"relit",relitBytes,"image/png",ct);
+                uploadedRelit=true;
             }
 
             // The service key never enters the browser. No user-supplied ID controls
@@ -247,6 +269,7 @@ public sealed class DesignRepository
             {
                 if (uploadedOriginal) await DeleteUploadedAsync(id, "original");
                 if (uploadedForeground) await DeleteUploadedAsync(id, "foreground");
+                if (uploadedRelit) await DeleteUploadedAsync(id,"relit");
             }
             throw;
         }
@@ -359,13 +382,14 @@ public static class DesignPersistenceEndpoints
                 var form = await context.Request.ReadFormAsync(context.RequestAborted);
                 var photo = form.Files.GetFile("photo");
                 var foreground = form.Files.GetFile("foreground");
+                var relit = form.Files.GetFile("relit");
                 var design = form["design"].ToString();
                 var prefs = form["preferences"].ToString();
                 if (photo is null || !DesignSecurity.ValidDesignJson(
-                    design, prefs, foreground is not null))
+                    design, prefs, foreground is not null)||!DesignSecurity.ValidRelitSelection(prefs,relit is not null))
                     return Results.BadRequest("Complete your design and sky before saving.");
                 var saved = await repository.SaveAsync(design, prefs, photo,
-                    foreground, context.RequestAborted);
+                    foreground, context.RequestAborted, relit);
                 return Results.Ok(new {
                     designId = saved.Id, accessKey = saved.Key,
                     createdAtUtc = saved.CreatedUtc,
@@ -413,15 +437,16 @@ public static class DesignPersistenceEndpoints
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             if (!options.IsConfigured) return Results.StatusCode(503);
             if (!DesignSecurity.ValidId(designId) ||
-                (type != "original" && type != "foreground")) return Results.NotFound();
+                (type != "original" && type != "foreground" && type != "relit")) return Results.NotFound();
             try {
                 var row = await repository.FindAsync(designId, context.RequestAborted);
                 if (row is null || !DesignSecurity.MatchesKey(
                     context.Request.Headers["X-Design-Access-Key"].ToString(), row.KeyHash))
                     return Results.NotFound();
                 if (type == "foreground" && row.ForegroundMime is null) return Results.NotFound();
+                if(type=="relit"&&!DesignSecurity.ValidRelitSelection(row.PreferencesJson,true))return Results.NotFound();
                 var data = await repository.DownloadAssetAsync(designId, type, context.RequestAborted);
-                return Results.File(data, type == "foreground" ? row.ForegroundMime : row.OriginalMime);
+                return Results.File(data, type == "relit" ? "image/png" : type == "foreground" ? row.ForegroundMime : row.OriginalMime);
             }
             catch (FileNotFoundException) { return Results.NotFound(); }
             catch (Exception ex) when (ex is HttpRequestException or JsonException or FormatException)

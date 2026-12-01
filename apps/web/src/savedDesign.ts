@@ -72,11 +72,13 @@ export async function saveCustomerDesign(input: {
   preferences: OrderPreferences
   photo: File
   foreground: Blob | null
+  relit?: File | null
 }): Promise<SavedDesignReceipt> {
   const form = new FormData()
   form.append('design', JSON.stringify(input.design))
   form.append('preferences', JSON.stringify(input.preferences))
   form.append('photo', input.photo, 'original-photo')
+  if (input.relit) form.append('relit',input.relit,'relit-photo.png')
   if (input.foreground) form.append('foreground', input.foreground, 'prepared-foreground.png')
   // A stalled Azure upload must not leave Chapter 05's save or simulate
   // controls disabled forever. Aborting closes the browser request; if the
@@ -108,7 +110,7 @@ export async function saveCustomerDesign(input: {
 
 export async function reopenCustomerDesign(
   reference: {designId: string; accessKey: string},
-): Promise<{saved: LoadedDesign; original: Blob; foreground: Blob | null}> {
+): Promise<{saved: LoadedDesign; original: Blob; foreground: Blob | null; relit: Blob | null}> {
   const headers = {'X-Design-Access-Key': reference.accessKey}
   const base = apiBaseUrl() + '/api/designs/' + encodeURIComponent(reference.designId)
   const response = await fetch(base, {headers, cache: 'no-store'})
@@ -123,5 +125,11 @@ export async function reopenCustomerDesign(
     if (!foregroundResponse.ok) return fail(foregroundResponse, 'Could not retrieve the polished foreground.')
     foreground = await foregroundResponse.blob()
   }
-  return {saved, original, foreground}
+  let relit:Blob|null=null
+  if(saved.preferences.photoSource==='relit'){
+    const response=await fetch(base+'/assets/relit',{headers,cache:'no-store'})
+    if(!response.ok)return fail(response,'Could not retrieve the accepted AI photograph.')
+    relit=await response.blob()
+  }
+  return {saved, original, foreground, relit}
 }

@@ -29,6 +29,7 @@ import { physicalToggleError } from '../physicalStarSelection'
 import { countPhysicalLeds } from '../physicalStarParity'
 import type { AbovePhotoFitMode } from '../frameSkyBalance'
 import { createCustomerPacket, downloadFile } from '../customerOrder'
+import type { RelightStyle } from '../relighting'
 import {freezeManufacturingPacket,getFrozenStatus} from '../frozenPacket'
 import {buildManufacturingJobPlan} from '../manufacturingJobPlan'
 import type { OrderPreferences } from '../customerOrder'
@@ -169,6 +170,9 @@ export function ExperiencePage() {
   const [physicalRestoreId,setPhysicalRestoreId]=useState(0)
   const [design,setDesign]=useState<DesignSpec>(()=>({...INITIAL_DESIGN_SPEC,stars:[],astronomy:null}))
   const [photo,setPhoto]=useState<File|null>(null)
+  const [originalPhoto,setOriginalPhoto]=useState<File|null>(null)
+  const [relightingStyle,setRelightingStyle]=useState<RelightStyle|undefined>()
+  const polishSwitchBusy=useRef(false)
   const [photoUrl,setPhotoUrl]=useState('')
   const [dimensions,setDimensions]=useState<{width:number;height:number}|null>(null)
   const [detected,setDetected]=useState<WorkshopDetection|null>(null)
@@ -323,7 +327,8 @@ export function ExperiencePage() {
         if(!active)return
         const type=loaded.original.type||'image/jpeg'
         const ext=type==='image/png'?'png':type==='image/webp'?'webp':'jpg'
-        const restoredPhoto=new File([loaded.original],'saved-photo.'+ext,{type})
+        const restoredOriginal=new File([loaded.original],'saved-photo.'+ext,{type})
+        const restoredPhoto=loaded.relit?new File([loaded.relit],'relit-photo.png',{type:'image/png'}):restoredOriginal
         const bitmap=await createImageBitmap(restoredPhoto)
         const width=bitmap.width,height=bitmap.height
         bitmap.close()
@@ -348,6 +353,7 @@ export function ExperiencePage() {
         setDesign(d)
         setPhysicalRestoreId(0)
         setPhoto(restoredPhoto)
+        setOriginalPhoto(restoredOriginal);setRelightingStyle(loaded.relit?p.relightingStyle:undefined)
         setPhotoUrl(originalUrl)
         setCutoutUrl(foregroundUrl)
         setOverlayUrl('')
@@ -413,6 +419,7 @@ export function ExperiencePage() {
         const kind=draft.photo.type
         const extension=kind==='image/png'?'png':kind==='image/webp'?'webp':'jpg'
         const restored=new File([draft.photo],'local-workshop-photo.'+extension,{type:kind})
+        const restoredOriginal=draft.originalPhoto?new File([draft.originalPhoto],'original-photo',{type:draft.originalPhoto.type}):restored
         const originalUrl=URL.createObjectURL(restored)
         const cutoutUrl=draft.cutout?URL.createObjectURL(draft.cutout):''
         const overlayUrl=draft.detected?URL.createObjectURL(draft.detected.overlay):''
@@ -423,6 +430,7 @@ export function ExperiencePage() {
         cutoutObject.current=cutoutUrl
         overlayObject.current=overlayUrl
         setPhoto(restored);setPhotoUrl(originalUrl)
+        setOriginalPhoto(restoredOriginal);setRelightingStyle(draft.originalPhoto?draft.relightingStyle:undefined)
         setCutoutUrl(cutoutUrl);setOverlayUrl(overlayUrl)
         setDimensions(draft.dimensions);setDetected(draft.detected)
         setSavedAlpha(draft.savedAlpha)
@@ -474,6 +482,7 @@ export function ExperiencePage() {
           if(canceled)return
           const draft:LocalWorkshopDraft={
             version:1,savedAtMs:Date.now(),photo,
+            ...(relightingStyle&&originalPhoto?{originalPhoto,relightingStyle}:{}),
             dimensions,design:activeDesign,stage,placement,detected,cutout,savedAlpha,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,showMask,
             date,time,unknownTime,query,selected,offline,heading,pitch,fov,
             skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,finish,room,inscription,
@@ -486,7 +495,7 @@ export function ExperiencePage() {
       })()
     },240)
     return ()=>{canceled=true;window.clearTimeout(timer)}
-  },[draftReady,restoreBusy,photo,dimensions,activeDesign,stage,placement,detected,
+  },[draftReady,restoreBusy,photo,originalPhoto,relightingStyle,dimensions,activeDesign,stage,placement,detected,
       cutoutUrl,savedAlpha,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,showMask,date,time,unknownTime,query,selected,offline,
       heading,pitch,fov,skyPercent,photoFit,atmosphericGlow,skyTone,lightsOn,
       finish,room,inscription])
@@ -501,6 +510,7 @@ export function ExperiencePage() {
       ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
       ...(placement==='within'&&reflectionDarkness>0?{reflectionDarkness,reflectionProtectCenter}:{}),
       ...(placement==='within'&&subjectProtectionMask?{subjectProtectionMask}:{}),
+      ...(relightingStyle?{photoSource:'relit' as const,relightingStyle}:{}),
     }
     const currentSignature=designSnapshotSignature({design:activeDesign,preferences,
       photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -588,7 +598,7 @@ export function ExperiencePage() {
     photoObject.current=url
     overlayObject.current=''
     cutoutObject.current=''
-    setPhoto(file)
+    setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
     setPhotoUrl(url)
     setOverlayUrl('')
     setCutoutUrl('')
@@ -664,7 +674,51 @@ export function ExperiencePage() {
     setChapterNotice(null)
     setStage(placement==='within'?'refine':'moment')
   }
+  // Do not use acceptPhoto: that resets the moment and astronomy.
+  async function switchPolishSource(next:File,style?:RelightStyle){
+    if(polishSwitchBusy.current)return
+    if(!photo||!originalPhoto)throw Error('The original photograph is unavailable.')
+    if(next.size<=0||next.size>MAX_PHOTO)throw Error('This AI photo exceeds the 10 MB private design limit. Download the result instead.')
+    if(!window.confirm('Switch photographs? Current sky cleanup and darkness adjustments will reset. Your date, location and original photograph will be kept.'))return
+    polishSwitchBusy.current=true
+    const beforeUrl=photoObject.current
+    const version=++detectionVersion.current
+    let url=''
+    try{
+      const bitmap=await createImageBitmap(next)
+      const width=bitmap.width,height=bitmap.height
+      bitmap.close()
+      url=URL.createObjectURL(next)
+      let result:Awaited<ReturnType<typeof detectWorkshopSky>>|null=null
+      try{result=await detectWorkshopSky(url)}catch{/* Manual cleanup remains available. */}
+      if(version!==detectionVersion.current||photoObject.current!==beforeUrl)return
+      astronomyVersion.current++
+      if(photoObject.current)URL.revokeObjectURL(photoObject.current)
+      if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
+      if(overlayObject.current)URL.revokeObjectURL(overlayObject.current)
+      photoObject.current=url;cutoutObject.current='';overlayObject.current=result?URL.createObjectURL(result.overlay):''
+      setPhoto(next);setPhotoUrl(url);setRelightingStyle(style)
+      url=''
+      setDimensions({width,height});setDetected(result);setOverlayUrl(overlayObject.current)
+      setCutoutUrl('');setSavedAlpha(null);setSubjectProtectionMask('')
+      setHorizonDarkness(0);setReflectionDarkness(0);setReflectionProtectCenter(false)
+      setDesign(current=>({...current,photoAspectRatio:Math.max(.35,Math.min(3,width/height))}))
+      setSavedDesign(null);setPreparedOrder(null)
+      setSaveError('');setOrderError('');setError('')
+      if(parseDesignLink(window.location.hash))window.history.replaceState(null,'',window.location.pathname+window.location.search)
+      setChapterNotice((style?'AI version selected.':'Original photograph restored.')+(result?' Continue polishing with the fresh sky selection.':' AI sky detection was unavailable; use the manual sky cleanup tools.'))
+      setStage('refine')
+    }finally{if(url)URL.revokeObjectURL(url);polishSwitchBusy.current=false}
+  }
+  async function useRelitPhoto(blob:Blob,style:RelightStyle){
+    if(blob.type!=='image/png')throw Error('Invalid AI image.')
+    await switchPolishSource(new File([blob],'relit-photo.png',{type:'image/png'}),style)
+  }
+  async function restoreOriginalPhoto(){
+    if(originalPhoto)await switchPolishSource(originalPhoto)
+  }
   function saveMask(blob:Blob,alpha:Uint8ClampedArray,darkness:number,reflection:number,protectCenter:boolean,subjectMask:string){
+    detectionVersion.current++
     if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
     const url=URL.createObjectURL(blob)
     cutoutObject.current=url
@@ -686,6 +740,7 @@ export function ExperiencePage() {
    * Revisiting completed chapters keeps the selected photo, sky and finish.
    * Moving forward routes to the closest missing prerequisite when needed. */
   function goToChapter(index:ChapterIndex){
+    if(polishSwitchBusy.current)return
     if(restoreBusy){
       setChapterNotice('Your saved design is still opening. Try again once it is ready.')
       return
@@ -848,7 +903,8 @@ export function ExperiencePage() {
         foreground=await response.blob()
       }
       const receipt=await saveCustomerDesign({
-        design:activeDesign,preferences:{...orderPreferences},photo,foreground,
+        design:activeDesign,preferences:{...orderPreferences},photo:originalPhoto??photo,foreground,
+        relit:relightingStyle?photo:null,
       })
       setSavedDesign({receipt,signature})
       window.history.replaceState(null,'',privateDesignLink(window.location.href,receipt))
@@ -900,7 +956,7 @@ export function ExperiencePage() {
       setOrderPreparingStep('render')
       const packet=await withDeadline(createCustomerPacket({
         design:activeDesign,prefs:preferences,
-        photo,photoUrl,cutoutUrl,quote:frameQuote,
+        photo,photoUrl,cutoutUrl,quote:frameQuote,originalPhoto:originalPhoto??photo,
         savedDesignId:receipt.designId
       }),90_000,'Preparing the full-resolution artwork timed out. Your Design ID was saved. Retry this action; no Etsy payment was taken.')
       // Privately freeze exact maker ZIP before enabling Etsy checkout.
@@ -1789,12 +1845,13 @@ export function ExperiencePage() {
       </section>}
     </main>
     <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER · PREVIEW</span></footer>
-    {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo}
+    {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle}
+      onUseRelit={useRelitPhoto} onRestoreOriginal={restoreOriginalPhoto}
       initialMask={savedAlpha} initialDarkness={horizonDarkness} initialReflection={reflectionDarkness}
       initialProtectCenter={reflectionProtectCenter} initialSubjectMask={subjectProtectionMask} detectedMask={detected}
       showPolishGuide={showPolishGuide} onDismissPolishGuide={()=>setShowPolishGuide(false)}
       onChapterNavigate={goToChapter} chapterNotice={chapterNotice}
-      onApply={saveMask} onClose={()=>setStage('choice')}/>}
+      onApply={saveMask} onClose={()=>{detectionVersion.current++;setStage('choice')}}/>}
     <input ref={upload} type="file" accept="image/jpeg,image/png,image/webp"
       className="at-hidden-file" aria-label="Upload your photograph"
       onChange={event=>{void acceptPhoto(event.currentTarget.files?.[0]);event.currentTarget.value=''}}/>

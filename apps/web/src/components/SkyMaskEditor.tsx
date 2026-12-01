@@ -16,11 +16,15 @@ import { smartRectangleCleanup } from '../skyWorkshopMask'
 import type { ChapterIndex } from '../workshopNavigation'
 import './SkyMaskEditor.css'
 import { PolishOptions } from './PolishOptions'
+import type { RelightStyle } from '../relighting'
 
 type Tool = 'smart' | 'brush' | 'polygon' | 'pan'
 type Preview = 'overlay' | 'cutout' | 'night' | 'protection'
 type Props = {
   file: File
+  relightingStyle?: RelightStyle
+  onUseRelit: (blob:Blob,style:RelightStyle)=>Promise<void>
+  onRestoreOriginal: ()=>Promise<void>
   initialMask?: Uint8ClampedArray | null
   initialDarkness?: number
   initialReflection?: number
@@ -44,7 +48,7 @@ const MAX_HISTORY = 12
 
 /** Photo and its undo history stay in this browser tab; no upload or image service. */
 export function SkyMaskEditor({
-  file, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=false, initialSubjectMask='', detectedMask, showPolishGuide = false,
+  file, relightingStyle, onUseRelit, onRestoreOriginal, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=false, initialSubjectMask='', detectedMask, showPolishGuide = false,
   onDismissPolishGuide, onApply, onClose, onChapterNavigate, chapterNotice,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -696,7 +700,7 @@ export function SkyMaskEditor({
         </div>
         <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor">✕</button>
       </header>
-      <PolishOptions file={file}/>
+      <PolishOptions file={file} relightingStyle={relightingStyle} onUseResult={onUseRelit} onRestoreOriginal={onRestoreOriginal}/>
       <div className="sky-mask-intro" role="status">
         {editProtection?'Subject protection — green means protected from both darkness adjustments. Use brush, lasso or local AI.':tool==='smart'
           ? '01 · Sky Spot Finder — click a likely sky pocket or drag a rectangle. The color-aware cleanup favors sky and leaves darker branches intact.'
