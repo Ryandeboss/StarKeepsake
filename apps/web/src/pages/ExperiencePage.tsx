@@ -603,7 +603,7 @@ export function ExperiencePage() {
     overlayObject.current=''
     cutoutObject.current=''
     setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
-    setOpenRelight(false);setRoomMode('none')
+    setOpenRelight(false);setRoomMode('none');setAssisted(false)
     setPhotoUrl(url)
     setOverlayUrl('')
     setCutoutUrl('')
@@ -1124,15 +1124,11 @@ export function ExperiencePage() {
               onClick={()=>{if(photo)goToChapter(1);else upload.current?.click()}}>
               {photo?'Continue with this photo':'Upload your photograph'} <span aria-hidden="true">↗</span>
             </button>
-            <div className="at-welcome-secondary-actions">
-              {photo&&<button type="button" className="at-outline" onClick={()=>upload.current?.click()}>
+            {photo&&<div className="at-welcome-secondary-actions">
+              <button type="button" className="at-outline" onClick={()=>upload.current?.click()}>
                 Replace photograph <span aria-hidden="true">↗</span>
-              </button>}
-              <button type="button" className="at-outline" onClick={()=>setAssisted(v=>!v)} aria-expanded={assisted}>
-                Let us design it for you <span aria-hidden="true">{assisted?'−':'↗'}</span>
               </button>
-            </div>
-            {assisted&&<AssistedDesignRequest/>}
+            </div>}
             {photo&&<button type="button" className="at-reset-draft"
               onClick={()=>void discardLocalDraft()}>Clear this device's draft and start over</button>}
           </div>
@@ -1227,6 +1223,13 @@ export function ExperiencePage() {
               <p>This looks like a brightly lit photograph. Optional AI night relighting can change its atmosphere before you polish it.</p>
               <button type="button" className="at-outline" onClick={()=>{setPlacement('within');setOpenRelight(true);setStage('refine')}}>Explore AI night relighting ↗</button>
               <small>Optional paid upgrade in development. Free tools always available. Lighting estimate may be wrong.</small>
+            </div>}
+            {photo&&<div className="at-relight-suggestion">
+              <strong>Prefer not to edit it yourself?</strong>
+              <button type="button" className="at-outline" onClick={()=>setAssisted(v=>!v)} aria-expanded={assisted}>
+                Let us design it for you <span aria-hidden="true">{assisted?'−':'↗'}</span>
+              </button>
+              {assisted&&<AssistedDesignRequest/>}
             </div>}
             <p className="at-tiny-note">Sky detection runs on your device. No paid AI call is made automatically.</p>
           </div>

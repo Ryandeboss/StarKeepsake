@@ -288,6 +288,33 @@ export function SkyMaskEditor({
     setUndoCount(past.current.length)
     setRedoCount(0)
   }
+  function finishTouch(event:ReactPointerEvent<HTMLCanvasElement>){
+    if(event.pointerType!=='touch')return false
+    const suppressed=suppressTouchEdits.current
+    touchPoints.current.delete(event.pointerId)
+    if(touchPoints.current.size<2)pinch.current=null
+    if(!touchPoints.current.size){
+      suppressTouchEdits.current=false;touchBackup.current=null
+    }
+    return suppressed
+  }
+  function pointerCancel(event?:ReactPointerEvent<HTMLCanvasElement>) {
+    if(event&&finishTouch(event))return
+    if(event&&event.pointerId!==smartDrag.current?.pointerId&&event.pointerId!==freehandDrag.current?.pointerId&&
+      event.pointerId!==brushPointer.current&&event.pointerId!==pan.current?.id)return
+    pan.current=null
+    if(freehandDrag.current){
+      freehandDrag.current=null
+      setVertices([])
+      setTraceReady(false)
+    }
+    smartDrag.current=null
+    setDragBox(null)
+    painting.current=false
+    brushPointer.current=null
+    lastPointer.current=null
+    setBrushCursor(null)
+  }
   function undo() {
     if(saving||aiBusyRef.current||suppressTouchEdits.current)return
     pointerCancel()
@@ -560,16 +587,6 @@ export function SkyMaskEditor({
     lastPointer.current=p
     scheduleDraw()
   }
-  function finishTouch(event:ReactPointerEvent<HTMLCanvasElement>){
-    if(event.pointerType!=='touch')return false
-    const suppressed=suppressTouchEdits.current
-    touchPoints.current.delete(event.pointerId)
-    if(touchPoints.current.size<2)pinch.current=null
-    if(!touchPoints.current.size){
-      suppressTouchEdits.current=false;touchBackup.current=null
-    }
-    return suppressed
-  }
   function pointerEnd(event:ReactPointerEvent<HTMLCanvasElement>) {
     if(finishTouch(event))return
     if(pan.current?.id===event.pointerId){pan.current=null;return}
@@ -622,23 +639,6 @@ export function SkyMaskEditor({
     painting.current=false
     brushPointer.current=null
     lastPointer.current=null
-  }
-  function pointerCancel(event?:ReactPointerEvent<HTMLCanvasElement>) {
-    if(event&&finishTouch(event))return
-    if(event&&event.pointerId!==smartDrag.current?.pointerId&&event.pointerId!==freehandDrag.current?.pointerId&&
-      event.pointerId!==brushPointer.current&&event.pointerId!==pan.current?.id)return
-    pan.current=null
-    if(freehandDrag.current){
-      freehandDrag.current=null
-      setVertices([])
-      setTraceReady(false)
-    }
-    smartDrag.current=null
-    setDragBox(null)
-    painting.current=false
-    brushPointer.current=null
-    lastPointer.current=null
-    setBrushCursor(null)
   }
   function applyPolygon(restore=operation==='restore') {
     if (saving||aiBusyRef.current||!loaded || !alpha.current || !photo.current || !traceReady || !isUsableFreehandArea(vertices)) return

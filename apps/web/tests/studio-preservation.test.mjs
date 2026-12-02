@@ -606,3 +606,12 @@ test('guided image-first studio keeps the canvas between compact instructions an
   assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto/)
   assert.match(css,/\.sky-mask-guided \.sky-mask-canvas-scroll\{flex:1 1 0;height:0;min-height:0;max-height:none/)
 })
+
+test('designer assistance appears only after a photograph is uploaded',()=>{
+  const welcome=studio.split("{stage==='welcome'&&")[1].split("{(stage==='detecting'||stage==='calculating')")[0]
+  const choice=studio.split("{stage==='choice'&&")[1].split("{stage==='refine'&&")[0]
+  assert.doesNotMatch(welcome,/Let us design it for you|AssistedDesignRequest/)
+  assert.match(choice,/\{photo&&<div className="at-relight-suggestion">\s*<strong>Prefer not to edit it yourself/)
+  assert.match(choice,/Let us design it for you/)
+  assert.match(choice,/<AssistedDesignRequest\/>/)
+})
