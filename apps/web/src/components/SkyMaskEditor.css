@@ -231,3 +231,17 @@
 .sky-mask-premium-details b,.sky-mask-premium-details p{font-size:13px}
 .sky-mask-premium-details p{margin:3px 0}
 @media(max-width:650px){.sky-mask-polish-options{grid-template-columns:1fr}.sky-mask-polish-card{padding:9px 12px}}
+
+.sky-mask-phase-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 24px 10px}
+.sky-mask-phase-nav button{border:1px solid #5a7a82;background:#193b47;color:#edf2ed;padding:11px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
+.sky-mask-phase-nav button[aria-current=step]{background:#f1d49c;color:#18343e;border-color:#f1d49c}
+.sky-mask-phase-nav button span{margin-right:8px;font-variant-numeric:tabular-nums}
+.sky-mask-phase-explanation{display:grid;gap:5px;padding:10px 24px;color:#dce9e7;line-height:1.45;font-size:14px}
+.sky-mask-phase-explanation strong{color:#f4d4a2;font-size:16px}
+.sky-mask-relight-disclosure{margin:0 24px 6px;max-height:35dvh;overflow:auto}
+.sky-mask-relight-disclosure summary{cursor:pointer;color:#e9c98e;padding:7px 0;font-size:14px}
+.sky-mask-backdrop{padding:0}
+.sky-mask-dialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0;overflow:auto}
+.sky-mask-workspace{flex:1 0 auto}
+.sky-mask-footer{position:sticky;bottom:0;z-index:3;background:#132e39}
+@media(max-width:650px){.sky-mask-phase-nav{padding:0 12px 8px}.sky-mask-phase-nav button{font-size:13px;padding:9px}.sky-mask-phase-explanation{padding:8px 12px;font-size:13px}.sky-mask-relight-disclosure{margin:0 12px 5px}}

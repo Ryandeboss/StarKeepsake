@@ -184,6 +184,7 @@ export type WorkshopDetection = {
   height: number
   alpha: Uint8ClampedArray
   skyPercent: number
+  lightingEstimate?:'likely-daylight'|'uncertain'
   overlay: Blob
 }
 export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetection> {
@@ -219,12 +220,14 @@ export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetec
     }
   }
   const safeSky = conservativeSkyMask(rawSky, canvas.width, canvas.height, undefined, photo.data)
-  let skyPixels = 0
+  let skyPixels = 0,brightSkyPixels=0,skyLuminance=0
   for(let index=0; index<safeSky.length; index++){
     if(!safeSky[index]) continue
     alpha[index]=0
     skyPixels++
     const offset=index*4
+    const lum=(77*photo.data[offset]+150*photo.data[offset+1]+29*photo.data[offset+2])/256
+    skyLuminance+=lum;if(lum>145)brightSkyPixels++
     photo.data[offset]=Math.round(photo.data[offset]*.64+26*.36)
     photo.data[offset+1]=Math.round(photo.data[offset+1]*.64+196*.36)
     photo.data[offset+2]=Math.round(photo.data[offset+2]*.64+224*.36)
@@ -233,6 +236,8 @@ export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetec
   return {
     width: canvas.width, height: canvas.height, alpha,
     skyPercent: Math.round(skyPixels / alpha.length * 100),
+    // Conservative brightness estimate on AI-segmented sky, not a time-of-day classifier.
+    lightingEstimate:skyPixels/alpha.length>=.03&&skyLuminance/skyPixels>155&&brightSkyPixels/skyPixels>.65?'likely-daylight':'uncertain',
     overlay: await canvasToBlob(canvas),
   }
 }

@@ -93,7 +93,7 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false,onUseResult
       if(active.current)setMessage(controller.signal.aborted?'Test timed out. The provider may still have charged for the request. No automatic retry.':e instanceof Error?e.message:'Relighting failed.')
     }finally{clearTimeout(timer);busyRef.current=false;request.current=null;if(active.current)setBusy(false)}
   }
-  async function useResult(){
+  async function acceptResult(){
     if(!resultAsset||!onUseResult||busyRef.current||applying)return
     setApplying(true)
     try{await onUseResult(resultAsset.blob,resultAsset.style)}
@@ -119,7 +119,7 @@ export function OwnerRelightLab({adminKey,sourcePhoto,embedded=false,onUseResult
         {result&&<figure><img src={result} alt="AI relit test photograph"/><figcaption>AI result {dimensions?.result}{!onUseResult?' · evaluation only':''}</figcaption></figure>}
       </div>}
       {result&&<div className="sky-mask-tool-buttons">
-        {onUseResult&&resultAsset&&<button type="button" className="production-ghost" disabled={busy||applying} onClick={()=>void useResult()}>{applying?'Preparing photo…':'Use this version'}</button>}
+        {onUseResult&&resultAsset&&<button type="button" className="production-ghost" disabled={busy||applying} onClick={()=>void acceptResult()}>{applying?'Preparing photo…':'Use this version'}</button>}
         <button type="button" className="production-ghost" disabled={busy||applying} onClick={()=>{setResult('');setResultAsset(null);setDimensions(null);setMessage('Current photograph kept.')}}>Keep current photo</button>
         <a href={result} download="relighting-test.png">Save test result</a>
       </div>}

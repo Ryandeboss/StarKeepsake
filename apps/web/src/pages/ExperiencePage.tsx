@@ -4,7 +4,8 @@ import { generateAstronomy, resolveMoment, searchLocations } from '../api'
 import type { LocationCandidate } from '../api'
 import { SkyMaskEditor } from '../components/SkyMaskEditor'
 import { SkyWorkshopPreview, SkyWorkshopOrientation } from '../components/SkyWorkshopPreview'
-import { HomeShowroom } from '../components/HomeShowroom'
+import { PersonalRoomPreview } from '../components/PersonalRoomPreview'
+import { AssistedDesignRequest } from '../components/AssistedDesignRequest'
 import { ROOM_OPTIONS, WOOD_OPTIONS } from '../components/HomeShowroomOptions'
 import type { RoomScene } from '../components/HomeShowroomOptions'
 import { detectWorkshopSky } from '../skyBlend'
@@ -145,20 +146,23 @@ function WizardLoader({kind,progress}: {kind:'detecting'|'calculating';progress:
       <span className="at-loading-sky-spark">✧</span>
     </div>
     <span className="at-kicker">STARKEEP SAKE / THE NIGHT ATELIER</span>
-    <h2>{kind==='detecting' ? 'Finding the sky in your story.' : 'Returning to your night.'}</h2>
+    <h2>{kind==='detecting' ? 'Detecting the horizon…' : 'Returning to your night.'}</h2>
     <p>{labels[index]}…</p>
     <div className="at-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
       aria-valuenow={Math.round(progress)} aria-label="Illustrative loading progress">
       <span style={{width:`${progress}%`}}/>
     </div>
     <small>{kind==='detecting'
-      ? 'The AI model runs in your browser. Your original photograph stays here.'
+      ? 'Finding open sky and checking the photograph’s lighting. This runs on your device.'
       : 'Calculating stars using your chosen location and local time.'}</small>
   </div>
 }
 
 export function ExperiencePage() {
   const [stage,setStage]=useState<Stage>('welcome')
+  const [assisted,setAssisted]=useState(false)
+  const [roomMode,setRoomMode]=useState<'none'|'own'|'sample'>('none')
+  const [openRelight,setOpenRelight]=useState(false)
   const physicalInspector=new URLSearchParams(window.location.search).get('physicalInspector')==='1'
   const trialPhotoMode=new URLSearchParams(window.location.search).get('trial')==='1'
   const trialSampleStarted=useRef(false)
@@ -519,7 +523,7 @@ export function ExperiencePage() {
     if(current?.designId===savedDesign.receipt.designId)
       window.history.replaceState(null,'',window.location.pathname+window.location.search)
   },[draftReady,restoreBusy,savedDesign,placement,heading,pitch,fov,skyPercent,
-      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask])
+      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,relightingStyle])
 
   async function discardLocalDraft(){
     if(!window.confirm('Discard this local photo and all unsaved workshop changes? A separately saved design link will still work.'))return
@@ -599,6 +603,7 @@ export function ExperiencePage() {
     overlayObject.current=''
     cutoutObject.current=''
     setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
+    setOpenRelight(false);setRoomMode('none')
     setPhotoUrl(url)
     setOverlayUrl('')
     setCutoutUrl('')
@@ -670,6 +675,7 @@ export function ExperiencePage() {
     void acceptPhoto(event.dataTransfer.files[0])
   }
   function choosePlacement(){
+    setOpenRelight(false)
     setError('')
     setChapterNotice(null)
     setStage(placement==='within'?'refine':'moment')
@@ -697,7 +703,7 @@ export function ExperiencePage() {
       if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
       if(overlayObject.current)URL.revokeObjectURL(overlayObject.current)
       photoObject.current=url;cutoutObject.current='';overlayObject.current=result?URL.createObjectURL(result.overlay):''
-      setPhoto(next);setPhotoUrl(url);setRelightingStyle(style)
+      setPhoto(next);setPhotoUrl(url);setRelightingStyle(style);setOpenRelight(false)
       url=''
       setDimensions({width,height});setDetected(result);setOverlayUrl(overlayObject.current)
       setCutoutUrl('');setSavedAlpha(null);setSubjectProtectionMask('')
@@ -848,7 +854,7 @@ export function ExperiencePage() {
     }
   }
 
-  const atIndex=stage==='welcome'?0:stage==='detecting'||stage==='choice'||stage==='refine'?1:
+  const atIndex=stage==='welcome'||stage==='detecting'?0:stage==='choice'||stage==='refine'?1:
     stage==='moment'||stage==='calculating'?2:stage==='home'?4:3
   const chosenName=selected?.displayName||'Your special place'
   const frameQuote=frameQuoteFor(frameQuotes,finish)
@@ -1113,7 +1119,11 @@ export function ExperiencePage() {
           <div className="at-welcome-caption"><span>01 / BEGIN WITH A PHOTOGRAPH</span>
             <span>02 / WE’LL FIND YOUR SKY</span><span>03 / MAKE IT YOURS</span></div>
           <button type="button" className="at-primary" onClick={()=>upload.current?.click()}>
-            {photo?'Replace your photograph':'Choose your photograph'} <span>↗</span></button>
+            {photo?'Replace your photograph':'Upload your photograph'} <span>↗</span></button>
+          <button type="button" className="at-outline at-welcome-resume" onClick={()=>setAssisted(v=>!v)} aria-expanded={assisted}>
+            Let us design it for you ↗
+          </button>
+          {assisted&&<AssistedDesignRequest/>}
           {photo&&<button type="button" className="at-outline at-welcome-resume"
             onClick={()=>goToChapter(1)}>Continue with this photo ↗</button>}
           {photo&&<button type="button" className="at-reset-draft"
@@ -1159,7 +1169,7 @@ export function ExperiencePage() {
         <div className="at-stage-intro">
           <span className="at-kicker">CHAPTER 02 / THE HORIZON</span>
           <h1>Where should<br/><em>your stars live?</em></h1>
-          <p>We’ve examined your photograph for open sky. Now choose how it should meet the night you remember.</p>
+          <p>{detectorError?'We couldn’t check this photo automatically. You can still mark its sky yourself.':detected&&detected.skyPercent>=3?'We found open sky in your photograph. Choose how to use it.':detected?'No clear sky was detected. A new sky above the photo is recommended, or mark the sky yourself.':'Choose how your photograph meets the night sky.'}</p>
         </div>
         <div className="at-choice-layout">
           <div className={`at-detection-panel ${dragging?'is-dragging':''}`}
@@ -1191,28 +1201,34 @@ export function ExperiencePage() {
               className={`at-option ${placement==='within'?'is-selected':''}`}
               onClick={()=>setPlacement('within')}>
               <span className="at-option-mini is-within"><i>✦ ✧</i><b/></span>
-              <span><strong>Stars woven into your photograph</strong><small>Keep the people and landscape you love; let the stars illuminate the sky already in your image.</small></span>
+              <span><strong>Stars woven into your photograph</strong><small>{detected&&detected.skyPercent>=3?'Sky detected — mark and polish the sky before continuing.':'Mark the sky yourself, then polish the photograph.'}</small></span>
               <span className="at-radio">✦</span>
             </button>
             <button type="button" aria-pressed={placement==='above'}
               className={`at-option ${placement==='above'?'is-selected':''}`}
               onClick={()=>setPlacement('above')}>
               <span className="at-option-mini is-above"><i>✦ ✧</i><b/></span>
-              <span><strong>A new sky above your memory</strong><small>Keep your entire photograph untouched and place a separate starry heaven above it.</small></span>
+              <span><strong>A new sky above your memory</strong><small>{detected&&detected.skyPercent<3?'No clear sky detected — recommended. Keep the entire photo intact.':'Keep the photo intact and place a separate starry sky above it.'}</small></span>
               <span className="at-radio">✦</span>
             </button>
             <button type="button" className="at-primary at-wide" onClick={choosePlacement}>
-              {placement==='within'?'Polish my horizon':'Continue with a sky above'} <span>↗</span>
+              {placement==='within'?'Open photo polishing studio':'Continue with a sky above'} <span>↗</span>
             </button>
-            <p className="at-tiny-note">Sky detection runs on your device. If you choose to weave stars into the image, you’ll get a chance to tidy the edges with free editing tools.</p>
+            {detected?.lightingEstimate==='likely-daylight'&&!relightingStyle&&<div className="at-relight-suggestion">
+              <strong>Does your memory need a nighttime look?</strong>
+              <p>This looks like a brightly lit photograph. Optional AI night relighting can change its atmosphere before you polish it.</p>
+              <button type="button" className="at-outline" onClick={()=>{setPlacement('within');setOpenRelight(true);setStage('refine')}}>Explore AI night relighting ↗</button>
+              <small>Optional paid upgrade in development. Free tools always available. Lighting estimate may be wrong.</small>
+            </div>}
+            <p className="at-tiny-note">Sky detection runs on your device. No paid AI call is made automatically.</p>
           </div>
         </div>
       </section>}
 
       {stage==='refine'&&<section className="at-quiet-stage at-appear">
         <span className="at-kicker">CHAPTER 02 / THE FINISHING TOUCHES</span>
-        <h1>Make the horizon <em>your own.</em></h1>
-        <p className="at-refine-prompt">Touch up the blue AI sky selection with a magic wand, brush or traced area, then save your transparent foreground to continue.</p>
+        <h1>Your photo <em>polishing studio.</em></h1>
+        <p className="at-refine-prompt">First select where the sky goes. Then adjust the foreground lighting and protect your subjects.</p>
         <button type="button" className="at-outline" onClick={()=>setStage('choice')}>← Back to placement choices</button>
       </section>}
 
@@ -1417,17 +1433,20 @@ export function ExperiencePage() {
             </details>
             <div className="at-observatory-next">
               <span className="at-kicker">NEXT / YOUR KEEPSAKE</span>
-              <strong>See it in your space.</strong>
-              <p>Choose a frame finish and the stars that will illuminate.</p>
+              <strong>Ready to make it yours?</strong>
+              <p>Choose your frame and prepare your order. Room visualization is optional.</p>
               <button type="button" className="at-primary"
                 onClick={()=>{
                   if(dimensions&&dimensions.width/dimensions.height<.82&&room==='warm'){
                     setRoom('portrait')
                   }
-                  setStage('home')
+                  setRoomMode('none');setStage('home')
                   window.scrollTo({top:0,behavior:'smooth'})
                 }}>
-                See my keepsake in a room <span>↗</span>
+                Continue to purchase <span>↗</span>
+              </button>
+              <button type="button" className="at-outline" onClick={()=>{setRoomMode('own');setStage('home');window.scrollTo({top:0,behavior:'smooth'})}}>
+                See my keepsake in a room (optional)
               </button>
             </div>
           </aside>
@@ -1442,12 +1461,11 @@ export function ExperiencePage() {
         <div className="at-home-heading">
           <span className="at-kicker">CHAPTER 05 / BRING YOUR NIGHT HOME</span>
           <h1>A memory made<br/><em>to live with.</em></h1>
-          <p>Imagine your moment on the wall, gently illuminated after dark.
-            Choose which stars shine in the physical frame, find your finish, and picture it at home.</p>
+          <p>Choose your frame finish, review your illuminated stars, and prepare your order. Preview it in a room if you like.</p>
         </div>
         <div className="at-home-layout">
           <div className="at-home-left">
-            <HomeShowroom room={room} lightsOn={lightsOn}
+            <PersonalRoomPreview mode={roomMode} room={room} lightsOn={lightsOn}
               imageAspect={placement==='above'
                 ? skyAboveArtworkAspect(dimensions?dimensions.width/dimensions.height:1,skyPercent)
                 :dimensions?dimensions.width/dimensions.height:1}>
@@ -1463,7 +1481,7 @@ export function ExperiencePage() {
                 showPerspectiveGuide={false}
                 onPerspectiveInteract={()=>{}}
                 onHeading={()=>{}} onPitch={()=>{}}/>
-            </HomeShowroom>
+            </PersonalRoomPreview>
             {physicalView&&<div className="at-physical-count-total">
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 <strong>✦ {displayedPhysicalLedCount} physical LED stars</strong>
@@ -1637,25 +1655,25 @@ export function ExperiencePage() {
                 </button>
               </div>
             </div>
-            <p className="at-home-render-note">Your calculated stars and photograph
-              are composited into AI-generated photographic frame and room studies.
-              These are visual mockups—not real product photographs, verified
-              physical materials, exact-scale placement or camera-based AR.
-              Final wood, lighting and size
-              depend on a tested physical prototype.</p>
+            <p className="at-home-render-note">{roomMode==='own'?'Your room photo stays in this browser. Placement and size are illustrative, not measured AR.':roomMode==='sample'?'Sample rooms are illustrative photographic mockups, not exact-scale product photos.':'Your framed design is an illustrative preview.'} Final materials and lighting require physical proof.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">
               <span className="at-kicker">MADE FROM YOUR MOMENT</span>
               <h2>Your night, <em>framed.</em></h2>
               <fieldset className="at-home-choice at-home-room">
-                <legend><span>01</span> Choose your room</legend>
-                <div className="at-home-choice-list">{ROOM_OPTIONS.map(choice=>
+                <legend><span>OPTIONAL</span> Choose your room</legend>
+                <div className="at-home-choice-list at-room-modes">
+                  <button type="button" aria-pressed={roomMode==='own'} onClick={()=>setRoomMode('own')}>See it in your room</button>
+                  <button type="button" aria-pressed={roomMode==='sample'} onClick={()=>setRoomMode('sample')}>Sample rooms</button>
+                  <button type="button" aria-pressed={roomMode==='none'} onClick={()=>setRoomMode('none')}>Skip room preview</button>
+                </div>
+                {roomMode==='sample'&&<div className="at-home-choice-list">{ROOM_OPTIONS.map(choice=>
                   <button type="button" key={choice.id} aria-pressed={room===choice.id}
                     onClick={()=>setRoom(choice.id)}>
                     <span aria-hidden="true">{choice.symbol}</span>
                     {choice.label}
-                  </button>)}</div>
+                  </button>)}</div>}
               </fieldset>
               <fieldset className="at-home-choice at-home-finish" aria-label="Choose your frame finish">
                 <legend><span>02</span> Choose your frame finish</legend>
@@ -1845,7 +1863,7 @@ export function ExperiencePage() {
       </section>}
     </main>
     <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER · PREVIEW</span></footer>
-    {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle}
+    {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle} initialRelightOpen={openRelight}
       onUseRelit={useRelitPhoto} onRestoreOriginal={restoreOriginalPhoto}
       initialMask={savedAlpha} initialDarkness={horizonDarkness} initialReflection={reflectionDarkness}
       initialProtectCenter={reflectionProtectCenter} initialSubjectMask={subjectProtectionMask} detectedMask={detected}

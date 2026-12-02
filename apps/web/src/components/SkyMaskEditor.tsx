@@ -23,6 +23,7 @@ type Preview = 'overlay' | 'cutout' | 'night' | 'protection'
 type Props = {
   file: File
   relightingStyle?: RelightStyle
+  initialRelightOpen?: boolean
   onUseRelit: (blob:Blob,style:RelightStyle)=>Promise<void>
   onRestoreOriginal: ()=>Promise<void>
   initialMask?: Uint8ClampedArray | null
@@ -48,7 +49,7 @@ const MAX_HISTORY = 12
 
 /** Photo and its undo history stay in this browser tab; no upload or image service. */
 export function SkyMaskEditor({
-  file, relightingStyle, onUseRelit, onRestoreOriginal, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=false, initialSubjectMask='', detectedMask, showPolishGuide = false,
+  file, relightingStyle, initialRelightOpen=false, onUseRelit, onRestoreOriginal, initialMask, initialDarkness=0, initialReflection=0, initialProtectCenter=false, initialSubjectMask='', detectedMask, showPolishGuide = false,
   onDismissPolishGuide, onApply, onClose, onChapterNavigate, chapterNotice,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -93,6 +94,7 @@ export function SkyMaskEditor({
   const [reflection,setReflection]=useState(clampHorizonDarkness(initialReflection))
   const [protectCenter,setProtectCenter]=useState(initialProtectCenter)
   const [editProtection,setEditProtection]=useState(false)
+  const [polishPhase,setPolishPhase]=useState<'sky'|'light'>('sky')
   const [aiBusy,setAiBusy]=useState(false)
   const [protectionRevision,setProtectionRevision]=useState(0)
   const zoom=view.zoom
@@ -329,13 +331,19 @@ export function SkyMaskEditor({
   function disableLegacyProtection(){
     protectCenterRef.current=false;setProtectCenter(false)
   }
+  function changePolishPhase(next:'sky'|'light'){
+    pointerCancel();setVertices([]);setTraceReady(false);setEditProtection(false)
+    setPolishPhase(next);setTool(next==='sky'?'smart':'pan');setOperation('remove')
+    setPreview(next==='sky'?'overlay':'night');onDismissPolishGuide?.()
+    setMessage(next==='sky'?'Blue marks where the stars will appear.':'Adjust darkness, then protect any subjects you want to keep brighter.')
+  }
   function enterProtection(value:boolean){
     pointerCancel()
-    setEditProtection(value);setTool(value?'brush':'smart')
+    setEditProtection(value);setTool(value?'brush':polishPhase==='light'?'pan':'smart')
     if(!value)setBrushSize(size=>Math.min(120,size))
     setOperation(value?'restore':'remove')
     setVertices([]);setTraceReady(false)
-    setPreview(value?'protection':'overlay')
+    setPreview(value?'protection':polishPhase==='light'?'night':'overlay')
     onDismissPolishGuide?.()
     setMessage(value?'Green areas are protected from both darkness adjustments. Paint or trace any subject.':'Edit the sky mask to choose where stars can appear.')
   }
@@ -696,13 +704,24 @@ export function SkyMaskEditor({
         <div>
           <span className="sky-mask-eyebrow">Your photo · free local editing</span>
           <h2>Polish your photograph</h2>
-          <p>Decide exactly what stays in your photograph and what becomes sky. Use Sky Spot Finder for automatic suggestions, Manual Sky Brush to paint either way, or Freehand Lasso for outlined regions.</p>
+          <p>Two simple steps. Select the sky first, then make the photograph match the night.</p>
         </div>
         <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor">✕</button>
       </header>
-      <PolishOptions file={file} relightingStyle={relightingStyle} onUseResult={onUseRelit} onRestoreOriginal={onRestoreOriginal}/>
+      <nav className="sky-mask-phase-nav" aria-label="Photo polishing phases">
+        <button type="button" aria-current={polishPhase==='sky'?'step':undefined} disabled={saving||aiBusy} onClick={()=>changePolishPhase('sky')}><span>01</span> Find the sky</button>
+        <button type="button" aria-current={polishPhase==='light'?'step':undefined} disabled={!loaded||saving||aiBusy} onClick={()=>changePolishPhase('light')}><span>02</span> Polish the lighting</button>
+      </nav>
+      {polishPhase==='sky'&&<details className="sky-mask-relight-disclosure" open={initialRelightOpen||undefined}>
+        <summary>Optional AI night relighting {relightingStyle?'· AI version selected':''}</summary>
+        <PolishOptions file={file} relightingStyle={relightingStyle} initialExpanded={initialRelightOpen} onUseResult={onUseRelit} onRestoreOriginal={onRestoreOriginal}/>
+      </details>}
+      <div className="sky-mask-phase-explanation">
+        <strong>{polishPhase==='sky'?'Select the area that will become your night sky.':'Match your foreground to the night sky.'}</strong>
+        <span>{polishPhase==='sky'?'Blue is sky. Click a patch, paint with the brush, or outline with the lasso. Use Keep in photo to restore people and scenery.':'Horizon darkness softens bright edges. Reflection darkness reduces bright water and foreground highlights. Subject protection keeps selected people or objects from being darkened by either slider.'}</span>
+      </div>
       <div className="sky-mask-intro" role="status">
-        {editProtection?'Subject protection — green means protected from both darkness adjustments. Use brush, lasso or local AI.':tool==='smart'
+        {polishPhase==='light'&&!editProtection?'Adjust the two darkness sliders below, or choose Subject protection to keep important details bright.':editProtection?'Subject protection — green means protected from both darkness adjustments. Use brush, lasso or local AI.':tool==='smart'
           ? '01 · Sky Spot Finder — click a likely sky pocket or drag a rectangle. The color-aware cleanup favors sky and leaves darker branches intact.'
           : tool==='brush'
             ? '02 · Manual Sky Brush — select Add to sky or Keep in photo, then click and drag to paint exactly where you want, even across dark trees, buildings or faces. The brush follows your choice, not AI detection.'
@@ -710,17 +729,17 @@ export function SkyMaskEditor({
       </div>
       <div className="sky-mask-tools" aria-label="Sky mask editing tools"
         onPointerDown={onDismissPolishGuide}>
-        <div className="sky-mask-tool-buttons sky-mask-edit-mode" role="group" aria-label="Choose mask to edit">
-          <button type="button" disabled={aiBusy||saving} aria-pressed={!editProtection} className={!editProtection?'active':''} onClick={()=>enterProtection(false)}>Sky cleanup</button>
+        {polishPhase==='light'&&<div className="sky-mask-tool-buttons sky-mask-edit-mode" role="group" aria-label="Choose lighting tool">
+          <button type="button" disabled={aiBusy||saving} aria-pressed={!editProtection} className={!editProtection?'active':''} onClick={()=>enterProtection(false)}>Darkness adjustments</button>
           <button type="button" disabled={aiBusy||saving} aria-pressed={editProtection} className={editProtection?'active':''} onClick={()=>enterProtection(true)}>Subject protection</button>
-        </div>
+        </div>}
         {editProtection&&<div className="sky-mask-tool-buttons sky-mask-subject-actions">
           <button type="button" disabled={!loaded||aiBusy||saving} onClick={()=>{void detectSubjects()}}>{aiBusy?'Detecting…':'✦ AI detect people & animals'}</button>
           <button type="button" disabled={!loaded||aiBusy||saving} onClick={clearProtection}>Clear protection</button>
           {protectCenter&&<small>Older centered protection is active until you paint, detect or clear.</small>}
         </div>}
         <div className="sky-mask-tool-buttons" role="group" aria-label="Choose editing tool">
-          {(['smart','brush','polygon','pan'] as const).filter(item=>!editProtection||item!=='smart').map(item =>
+          {(['smart','brush','polygon','pan'] as const).filter(item=>polishPhase==='sky'||editProtection&&item!=='smart'||item==='pan').map(item =>
             <button key={item} type="button" disabled={aiBusy||saving} aria-pressed={tool === item} className={tool === item ? 'active' : ''}
               onClick={() => { setTool(item);setBrushSize(size=>!editProtection?Math.min(120,size):size); setVertices([]);setTraceReady(false);
                 setDragBox(null);setBrushCursor(null);freehandDrag.current=null }}>
@@ -728,21 +747,21 @@ export function SkyMaskEditor({
             </button>)}
         </div>
         <div className="sky-mask-edit-row">
-          <div className="sky-mask-tool-buttons sky-mask-actions" role="group" aria-label={editProtection?"Choose protection or eraser":"Choose whether editing adds sky or keeps the original photo"}>
+          {(polishPhase==='sky'||editProtection)&&<div className="sky-mask-tool-buttons sky-mask-actions" role="group" aria-label={editProtection?"Choose protection or eraser":"Choose whether editing adds sky or keeps the original photo"}>
             <button type="button" className={operation==='remove'?'active':''}
               aria-pressed={operation==='remove'} onClick={()=>setOperation('remove')}>{editProtection?'− Remove protection':'✦ Add to sky'}</button>
             <button type="button" className={operation==='restore'?'active':''}
               aria-pressed={operation==='restore'} onClick={()=>setOperation('restore')}>{editProtection?'+ Protect area':'◎ Keep in photo'}</button>
-          </div>
+          </div>}
           <div className="sky-mask-tool-buttons sky-mask-quick-history" role="group" aria-label="Undo, redo, and restore photo mask">
             <button type="button" disabled={!undoCount||aiBusy||saving} title="Undo last edit (Ctrl/Cmd+Z)"
               onClick={undo}>↶ Undo</button>
             <button type="button" disabled={!redoCount||aiBusy||saving} title="Redo last edit (Ctrl/Cmd+Shift+Z)"
               onClick={redo}>↷ Redo</button>
-            <button type="button" disabled={!loaded||aiBusy||saving} title="Reapply the original automatically detected sky"
+            {polishPhase==='sky'&&<><button type="button" disabled={!loaded||aiBusy||saving} title="Reapply the original automatically detected sky"
               onClick={resetMask}>Reset AI</button>
             <button type="button" disabled={!loaded||aiBusy||saving} title="Show every part of the original photograph"
-              onClick={restoreOriginal}>Restore original</button>
+              onClick={restoreOriginal}>Restore original</button></>}
           </div>
         </div>
         {tool === 'smart' && <>
@@ -769,7 +788,7 @@ export function SkyMaskEditor({
       </div>
       <div className="sky-mask-workspace">
         <div className="sky-mask-preview-switch" role="group" aria-label="Mask preview mode">
-          {(['overlay','cutout','night','protection'] as const).map(item =>
+          {(['overlay','cutout','night','protection'] as const).filter(item=>polishPhase==='sky'?item!=='protection':item==='night'||item==='protection').map(item =>
             <button key={item} type="button" aria-pressed={preview === item} disabled={aiBusy}
               onClick={() => setPreview(item)} className={preview === item ? 'active' : ''}>
               {item === 'overlay' ? 'Mask overlay' : item === 'cutout' ? 'Transparency' : item==='protection'?'Protection overlay':'Night preview'}
@@ -781,7 +800,7 @@ export function SkyMaskEditor({
             <button type="button" aria-label="Zoom in" disabled={zoom>=4} onClick={()=>zoomBy(1.25)}>+</button>
           </div>
         </div>
-        <div className="sky-mask-view-controls">
+        {polishPhase==='light'&&<div className="sky-mask-view-controls">
           <label className="sky-mask-horizon-tone">Horizon darkness
             <input type="range" min="0" max="100" value={darkness} disabled={!loaded||saving||aiBusy}
               onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
@@ -804,7 +823,7 @@ export function SkyMaskEditor({
 
           </div>
           <small>Horizon softens bright edges; Reflection reduces bright areas below the skyline. Use Subject protection to preserve selected people or objects. Pinch or Ctrl + scroll to zoom; use Pan to move.</small>
-        </div>
+        </div>}
         <div ref={viewport} className="sky-mask-canvas-scroll">
         <div className="sky-mask-canvas-stage" style={{width:Math.max(viewportSize.width,(imageWidth??0)+2),
           height:Math.max(viewportSize.height,(imageHeight??0)+2)}}>
@@ -868,8 +887,9 @@ export function SkyMaskEditor({
         <p className="sky-mask-footer-tip">Changes stay local until you save. Your original photograph is preserved.</p>
         <div className="sky-mask-save">
           <button type="button" onClick={onClose}>Cancel</button>
+          {polishPhase==='light'&&<button type="button" disabled={saving||aiBusy} onClick={()=>changePolishPhase('sky')}>← Back to sky selection</button>}
           <button type="button" className="sky-mask-primary" disabled={!loaded || saving || aiBusy}
-            onClick={() => { void exportImage() }}>{saving ? 'Preparing…' : 'Save my sky & continue'}</button>
+            onClick={() => { if(polishPhase==='sky')changePolishPhase('light');else void exportImage() }}>{saving ? 'Preparing…' : polishPhase==='sky'?'Sky selected — continue to lighting →':'Finish polishing — choose your moment →'}</button>
         </div>
       </footer>
     </section>

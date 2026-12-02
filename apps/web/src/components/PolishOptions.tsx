@@ -4,8 +4,8 @@ import { OwnerRelightLab } from '../pages/OwnerRelightLab'
 
 /** Public purchase remains locked. A query flag reveals the owner test UI,
  * but only server-side admin authorization and consent permit provider calls. */
-export function PolishOptions({file,relightingStyle,onUseResult,onRestoreOriginal}:{file:File;relightingStyle?:RelightStyle;onUseResult:(blob:Blob,style:RelightStyle)=>Promise<void>;onRestoreOriginal:()=>Promise<void>}){
-  const [expanded,setExpanded]=useState(false)
+export function PolishOptions({file,relightingStyle,initialExpanded=false,onUseResult,onRestoreOriginal}:{file:File;relightingStyle?:RelightStyle;initialExpanded?:boolean;onUseResult:(blob:Blob,style:RelightStyle)=>Promise<void>;onRestoreOriginal:()=>Promise<void>}){
+  const [expanded,setExpanded]=useState(initialExpanded)
   const [enteredKey,setEnteredKey]=useState('')
   const [testKey,setTestKey]=useState('')
   const [restoring,setRestoring]=useState(false)
