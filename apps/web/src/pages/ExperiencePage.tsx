@@ -1118,16 +1118,24 @@ export function ExperiencePage() {
             Together, we’ll make something worth keeping.</p>
           <div className="at-welcome-caption"><span>01 / BEGIN WITH A PHOTOGRAPH</span>
             <span>02 / WE’LL FIND YOUR SKY</span><span>03 / MAKE IT YOURS</span></div>
-          <button type="button" className="at-primary" onClick={()=>upload.current?.click()}>
-            {photo?'Replace your photograph':'Upload your photograph'} <span>↗</span></button>
-          <button type="button" className="at-outline at-welcome-resume" onClick={()=>setAssisted(v=>!v)} aria-expanded={assisted}>
-            Let us design it for you ↗
-          </button>
-          {assisted&&<AssistedDesignRequest/>}
-          {photo&&<button type="button" className="at-outline at-welcome-resume"
-            onClick={()=>goToChapter(1)}>Continue with this photo ↗</button>}
-          {photo&&<button type="button" className="at-reset-draft"
-            onClick={()=>void discardLocalDraft()}>Clear this device's draft and start over</button>}
+          <div className="at-welcome-actions">
+            <button type="button" className="at-primary at-welcome-main-action"
+              disabled={photoDecodeBusy}
+              onClick={()=>{if(photo)goToChapter(1);else upload.current?.click()}}>
+              {photo?'Continue with this photo':'Upload your photograph'} <span aria-hidden="true">↗</span>
+            </button>
+            <div className="at-welcome-secondary-actions">
+              {photo&&<button type="button" className="at-outline" onClick={()=>upload.current?.click()}>
+                Replace photograph <span aria-hidden="true">↗</span>
+              </button>}
+              <button type="button" className="at-outline" onClick={()=>setAssisted(v=>!v)} aria-expanded={assisted}>
+                Let us design it for you <span aria-hidden="true">{assisted?'−':'↗'}</span>
+              </button>
+            </div>
+            {assisted&&<AssistedDesignRequest/>}
+            {photo&&<button type="button" className="at-reset-draft"
+              onClick={()=>void discardLocalDraft()}>Clear this device's draft and start over</button>}
+          </div>
           {photoDecodeBusy&&<div className="at-photo-replacement-loader" role="status" aria-live="polite">
             <span className="at-photo-loader-orbit" aria-hidden="true">✦</span>
             <span><strong>Preparing your new photograph…</strong>

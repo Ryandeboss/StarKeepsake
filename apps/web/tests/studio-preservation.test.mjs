@@ -576,3 +576,14 @@ test('polishing workstation separates sky selection from lighting and keeps the 
   assert.match(room,/URL.createObjectURL\(photo\)/)
   assert.doesNotMatch(room,/fetch\(|localStorage|indexedDB/)
 })
+
+test('welcome actions share a responsive group with resume as the primary action',()=>{
+  const welcome=studio.split("{stage==='welcome'&&")[1].split("{(stage==='detecting'||stage==='calculating')")[0]
+  assert.match(welcome,/className="at-welcome-actions"/)
+  assert.match(welcome,/className="at-primary at-welcome-main-action"/)
+  assert.match(welcome,/photo\?'Continue with this photo':'Upload your photograph'/)
+  assert.match(welcome,/className="at-welcome-secondary-actions"/)
+  assert.match(welcome,/Replace photograph/)
+  assert.doesNotMatch(welcome,/at-welcome-resume/)
+  assert.match(landingCss,/\.at-welcome-secondary-actions\{display:grid/)
+})
