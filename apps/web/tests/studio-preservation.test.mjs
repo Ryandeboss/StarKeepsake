@@ -560,9 +560,9 @@ test('accepted AI photo is independently persisted and normal polish uses the ac
 
 test('polishing workstation separates sky selection from lighting and keeps the same editor state',()=>{
   assert.match(horizonPolish,/Find the sky/)
-  assert.match(horizonPolish,/Polish the lighting/)
+  assert.match(horizonPolish,/Match lighting/)
   assert.match(horizonPolish,/polishPhase==='light'&&<div className="sky-mask-view-controls"/)
-  assert.match(horizonPolish,/if\(polishPhase==='sky'\)changePolishPhase\('light'\);else void exportImage\(\)/)
+  assert.match(horizonPolish,/changePolishPhase\(PHASES\[phaseIndex\+1\].id\)/)
   assert.match(studio,/Detecting the horizon/)
   assert.match(studio,/lightingEstimate==='likely-daylight'/)
   assert.match(studio,/Continue to purchase/)
@@ -586,4 +586,23 @@ test('welcome actions share a responsive group with resume as the primary action
   assert.match(welcome,/Replace photograph/)
   assert.doesNotMatch(welcome,/at-welcome-resume/)
   assert.match(landingCss,/\.at-welcome-secondary-actions\{display:grid/)
+})
+
+test('guided image-first studio keeps the canvas between compact instructions and bottom dock',()=>{
+  const css=file('../src/components/SkyMaskEditor.css')
+  assert.match(horizonPolish,/return createPortal\(/)
+  assert.match(horizonPolish,/document.body\)/)
+  assert.match(horizonPolish,/useState<Tool>\('brush'\)/)
+  assert.match(horizonPolish,/id:'rough'/)
+  assert.match(horizonPolish,/id:'refine'/)
+  assert.match(horizonPolish,/id:'protect'/)
+  assert.match(horizonPolish,/id:'light'/)
+  const layout=horizonPolish.split('return createPortal(')[1]
+  assert.ok(layout.indexOf('ref={viewport}')<layout.indexOf('className="sky-mask-guided-dock"'))
+  assert.match(layout,/polishPhase==='refine'&&<button/)
+  assert.match(layout,/polishPhase==='protect'&&<button/)
+  assert.match(layout,/showAdvanced&&<div/)
+  assert.match(layout,/showRelight&&<div/)
+  assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto/)
+  assert.match(css,/\.sky-mask-guided \.sky-mask-canvas-scroll\{flex:1 1 0;height:0;min-height:0;max-height:none/)
 })
