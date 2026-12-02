@@ -48,7 +48,7 @@ type Props = {
   onChapterNavigate?: (chapter: ChapterIndex) => void
   chapterNotice?: string | null
 }
-type LoadedPhoto = { width: number; height: number }
+type LoadedPhoto = { width: number; height: number; startingSky:'ai'|'saved'|'existing'|'none'; hasDetectedSky:boolean }
 type HistoryEntry={mask:Uint8ClampedArray;darkness:number;reflection:number;protectCenter:boolean;subject:SubjectMask|null}
 type ViewAnchor={x:number;y:number;clientX:number;clientY:number}
 type TouchPoint={x:number;y:number}
@@ -109,6 +109,9 @@ export function SkyMaskEditor({
   const [showChapters,setShowChapters]=useState(false)
   const phaseIndex=PHASES.findIndex(phase=>phase.id===polishPhase)
   const phase=PHASES[phaseIndex]
+  const startingSky=loaded?.startingSky
+  const firstTitle=startingSky==='ai'?'Check the sky we found.':startingSky==='saved'?'Review your saved sky.':startingSky==='existing'?'Check the highlighted sky.':phase.title
+  const firstHint=startingSky==='ai'?'AI gave you a head start by marking the sky in light blue. Brush over missing sky or erase blue from the photo.':startingSky==='saved'?'Your previous sky selection is restored in light blue. Add or erase areas if needed.':startingSky==='existing'?'Light blue shows the starting sky selection. Add missing sky or erase areas you want to keep.': 'Paint the part of your photo where stars should appear. It does not need to be perfect yet.'
   const [aiBusy,setAiBusy]=useState(false)
   const [protectionRevision,setProtectionRevision]=useState(0)
   const zoom=view.zoom
@@ -148,10 +151,18 @@ export function SkyMaskEditor({
           : maskWhiteSkyPixels(original, width, height)
         photo.current = new Uint8ClampedArray(original)
         automatic.current = prepared
-        alpha.current = initialMask?.length === width * height
+        const hasSavedMask=initialMask?.length===width*height
+        const selected=hasSavedMask&&initialMask
           ? new Uint8ClampedArray(initialMask)
           : detectedMask ? resampleSkyAlpha(detectedMask, width, height) : getAlpha(prepared)
-        initialAlpha.current = new Uint8ClampedArray(alpha.current)
+        alpha.current=selected
+        initialAlpha.current = new Uint8ClampedArray(selected)
+        // A detector can return a valid but completely empty sky mask.
+        // Label the actual starting selection, not merely the presence of an AI result.
+        const startingSky=selected.some(value=>value<255)
+          ? hasSavedMask?'saved':detectedMask?'ai':'existing'
+          : 'none'
+        const hasDetectedSky=detectedMask?.alpha.some(value=>value<255)??false
         past.current = []
         future.current = []
         darknessRef.current=clampHorizonDarkness(initialDarkness)
@@ -161,7 +172,8 @@ export function SkyMaskEditor({
         protectCenterRef.current=initialProtectCenter&&!initialSubjectMask;setProtectCenter(protectCenterRef.current)
         setUndoCount(0);setRedoCount(0)
         setBrushSize(brushDiameter(width,'rough'))
-        if (!cancelled) setLoaded({ width, height })
+        setMessage(startingSky==='ai'?'AI has already marked some sky. Add or erase any areas that need changing.':startingSky==='saved'?'Your previous selection is ready to edit.':startingSky==='existing'?'Review the highlighted areas.':'Paint the sky in light blue to get started.')
+        if (!cancelled) setLoaded({ width, height, startingSky, hasDetectedSky })
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not open this photo.')
       } finally {
@@ -198,9 +210,9 @@ export function SkyMaskEditor({
       for (let i=0; i<mask.length; i++) {
         const j=i*4
         const hidden = 1 - mask[i] / 255
-        output.data[j] = Math.round(toned[j] * (1 - hidden*.58) + 31 * hidden*.58)
-        output.data[j+1] = Math.round(toned[j+1] * (1 - hidden*.58) + 216 * hidden*.58)
-        output.data[j+2] = Math.round(toned[j+2] * (1 - hidden*.58) + 212 * hidden*.58)
+        output.data[j] = Math.round(toned[j] * (1 - hidden*.58) + 101 * hidden*.58)
+        output.data[j+1] = Math.round(toned[j+1] * (1 - hidden*.58) + 213 * hidden*.58)
+        output.data[j+2] = Math.round(toned[j+2] * (1 - hidden*.58) + 255 * hidden*.58)
         output.data[j+3] = 255
       }
     } else {
@@ -393,7 +405,7 @@ export function SkyMaskEditor({
     onDismissPolishGuide?.()
   }
   function selectAutomaticSky(){
-    if(!loaded||!detectedMask||!alpha.current||saving||aiBusyRef.current)return
+    if(!loaded||!loaded.hasDetectedSky||!detectedMask||!alpha.current||saving||aiBusyRef.current)return
     saveHistory()
     alpha.current=resampleSkyAlpha(detectedMask,loaded.width,loaded.height)
     setVertices([]);setTraceReady(false);setPreview('overlay')
@@ -749,13 +761,18 @@ export function SkyMaskEditor({
           </div>
         </div>
         <div className="sky-mask-guided-instruction">
-          <div><h2>{phase.title}</h2><p>{phase.hint}</p></div>
+          <div><h2>{polishPhase==='rough'?firstTitle:phase.title}</h2><p>{polishPhase==='rough'?firstHint:phase.hint}</p></div>
           <span className="sky-mask-step-count">STEP {phaseIndex+1} OF {PHASES.length}</span>
         </div>
       </header>
       <main className="sky-mask-workspace sky-mask-guided-workspace">
         <div className="sky-mask-canvas-topline">
-          <span className="sky-mask-canvas-legend"><i className={preview==='protection'?'is-green':preview==='night'||preview==='cutout'?'is-night':''}/>{preview==='protection'?'Green = protected':preview==='night'?'Night preview':preview==='cutout'?'Transparent sky':'Blue = sky'}</span>
+          <div className="sky-mask-canvas-key" role="group" aria-label="Photo color key">
+            {preview==='overlay'?<>
+              <span className="sky-mask-canvas-legend"><i/> Light blue = selected sky</span>
+              <span className="sky-mask-canvas-legend"><i className="is-clear"/> Normal photo = kept</span>
+            </>:<span className="sky-mask-canvas-legend"><i className={preview==='protection'?'is-green':'is-night'}/>{preview==='protection'?'Green = protected':preview==='night'?'Night preview':'Transparent sky'}</span>}
+          </div>
           <div className="sky-mask-zoom" role="group" aria-label="Photo zoom">
             <button type="button" aria-label="Pan photo" title="Pan photo" aria-pressed={tool==='pan'} className={tool==='pan'?'active':''} disabled={busy} onClick={()=>chooseTool('pan')}>✥ Pan</button>
             <button type="button" aria-label="Zoom out" disabled={zoom<=.5||busy} onClick={()=>zoomBy(1/1.25)}>−</button>
@@ -832,7 +849,7 @@ export function SkyMaskEditor({
       <footer className="sky-mask-guided-dock">
         <div className="sky-mask-dock-controls" onPointerDown={onDismissPolishGuide}>
           {marking&&<div className="sky-mask-dock-tool-row" role="group" aria-label="Editing tools">
-            {polishPhase==='rough'&&detectedMask&&<button type="button" className="sky-mask-dock-tool" disabled={busy} onClick={selectAutomaticSky}><span aria-hidden="true">✦</span>Auto sky</button>}
+            {polishPhase==='rough'&&loaded?.hasDetectedSky&&<button type="button" className="sky-mask-dock-tool" disabled={busy} onClick={selectAutomaticSky}><span aria-hidden="true">✦</span>Auto sky</button>}
             {editProtection&&<button type="button" className="sky-mask-dock-tool" disabled={busy} onClick={()=>void detectSubjects()} aria-label="AI detect people & animals"><span aria-hidden="true">✦</span>{aiBusy?'Detecting…':'Find people'}</button>}
             <button type="button" className="sky-mask-dock-tool" aria-pressed={tool==='brush'&&!erasing} disabled={busy} onClick={()=>chooseTool('brush',defaultPaint)}><span aria-hidden="true">●</span>{editProtection?'Protect brush':'Brush'}</button>
             <button type="button" className="sky-mask-dock-tool" aria-pressed={tool==='brush'&&erasing} disabled={busy} onClick={()=>chooseTool('brush',erasePaint)}><span aria-hidden="true">◩</span>Erase</button>

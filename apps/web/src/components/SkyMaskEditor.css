@@ -352,3 +352,13 @@
   .sky-mask-dock-navigation button.sky-mask-primary{min-height:33px;padding:6px 12px}
 }
 @media(prefers-reduced-motion:reduce){.sky-mask-brush-hint span{animation:none}}
+
+/* The color key stays beside the image, with matching overlay color and
+   plain-language labels. It never covers the actual editable photo. */
+.sky-mask-canvas-key{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;min-width:0}
+.sky-mask-canvas-key .sky-mask-canvas-legend{font-size:13px;gap:6px;white-space:normal}
+.sky-mask-canvas-key .sky-mask-canvas-legend i{width:15px;height:15px;border-radius:4px;background:#65d5ff;border:1px solid #bcecff}
+.sky-mask-canvas-key .sky-mask-canvas-legend i.is-clear{background:transparent;border:1px solid #9ab1bb}
+.sky-mask-canvas-key .sky-mask-canvas-legend i.is-green{background:#26eb96;border-color:#9fffd0}
+.sky-mask-canvas-key .sky-mask-canvas-legend i.is-night{background:#e3c38a;border-color:#f7e0b6}
+@media(max-width:580px){.sky-mask-canvas-topline{flex-wrap:wrap}.sky-mask-canvas-key{gap:4px 10px}.sky-mask-canvas-key .sky-mask-canvas-legend{font-size:11px}.sky-mask-canvas-key .sky-mask-canvas-legend i{width:12px;height:12px}.sky-mask-guided .sky-mask-zoom{margin-left:auto}}

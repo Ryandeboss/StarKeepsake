@@ -615,3 +615,17 @@ test('designer assistance appears only after a photograph is uploaded',()=>{
   assert.match(choice,/Let us design it for you/)
   assert.match(choice,/<AssistedDesignRequest\/>/)
 })
+
+test('sky color key explains actual AI, saved and empty starting selections',()=>{
+  assert.match(horizonPolish,/useState<Preview>\('overlay'\)/)
+  assert.match(horizonPolish,/const selected=hasSavedMask&&initialMask/)
+  assert.match(horizonPolish,/const startingSky=selected.some\(value=>value<255\)/)
+  assert.match(horizonPolish,/hasSavedMask\?'saved':detectedMask\?'ai':'existing'/)
+  assert.match(horizonPolish,/AI gave you a head start by marking the sky in light blue/)
+  assert.match(horizonPolish,/Your previous sky selection is restored/)
+  assert.match(horizonPolish,/Paint the part of your photo where stars should appear/)
+  assert.match(horizonPolish,/Light blue = selected sky/)
+  assert.match(horizonPolish,/Normal photo = kept/)
+  assert.match(horizonPolish,/polishPhase==='rough'&&loaded\?\.hasDetectedSky&&<button/)
+  assert.match(file('../src/components/SkyMaskEditor.css'),/background:#65d5ff/)
+})
