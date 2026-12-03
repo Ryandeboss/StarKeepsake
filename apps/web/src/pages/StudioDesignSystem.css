@@ -1,0 +1,250 @@
+/* StarKeepsake customer design system — phase 1.
+ * Keep tokens scoped to the public workshop and its portal editor.
+ * Never use them to recolor the actual customer artwork or owner dashboard.
+ * This layer follows legacy layout CSS; it intentionally preserves canvas,
+ * frame, star projection, header navigation tracks and modal dimensions.
+ */
+.at-shell,
+.sky-mask-guided {
+  --studio-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --studio-sans: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  --studio-bg: #080f19;
+  --studio-surface: #152532;
+  --studio-surface-low: #101c28;
+  --studio-surface-high: #1c303d;
+  --studio-ivory: #f4f0e7;
+  --studio-muted: #aebcc7;
+  --studio-subtle: #91a4b3;
+  --studio-gold: #dcc199;
+  --studio-gold-light: #f2dec0;
+  --studio-ink: #14212b;
+  --studio-line: #334653;
+  --studio-line-control: #526774;
+  --studio-focus: #f2dec0;
+  --studio-sky: #65d5ff;
+  --studio-space-1: 4px;
+  --studio-space-2: 8px;
+  --studio-space-3: 12px;
+  --studio-space-4: 16px;
+  --studio-space-5: 24px;
+  --studio-space-6: 32px;
+  --studio-space-7: 48px;
+  --studio-radius-control: 10px;
+  --studio-radius-panel: 16px;
+  --studio-shadow: 0 16px 44px rgba(0,0,0,.18);
+  --studio-primary: linear-gradient(120deg,var(--studio-gold-light),var(--studio-gold));
+  --studio-panel: linear-gradient(150deg,var(--studio-surface),var(--studio-surface-low));
+  --studio-gutter: clamp(18px,4.5vw,64px);
+  --at-ivory: var(--studio-ivory);
+  --at-gold: var(--studio-gold);
+  --at-muted: var(--studio-muted);
+}
+
+.at-shell {
+  font-family: var(--studio-sans);
+  font-size: 14px;
+  color: var(--studio-ivory);
+  background: var(--studio-bg);
+}
+.at-shell :where(button,input,select,textarea) {font-family:var(--studio-sans)}
+.at-shell a {color:var(--studio-gold)}
+.at-shell .at-aurora {
+  background:
+    radial-gradient(ellipse at 79% 3%,rgba(52,75,94,.36),transparent 42%),
+    radial-gradient(ellipse at 3% 58%,rgba(31,55,76,.24),transparent 44%),
+    radial-gradient(ellipse at 67% 100%,rgba(23,42,55,.24),transparent 50%);
+}
+
+/* Editorial typography for storytelling; sans-serif for doing the work. */
+.at-shell h1,.at-shell h2 {
+  font-family:var(--studio-display);
+  font-weight:600;
+  letter-spacing:-.035em;
+  line-height:1.05;
+  color:var(--studio-ivory);
+}
+.at-shell h1 {font-size:clamp(46px,5.8vw,90px)}
+.at-shell h2 {font-size:clamp(32px,3.3vw,48px)}
+.at-shell h1 em,.at-shell h2 em {font-weight:500;color:var(--studio-gold)}
+.at-shell .at-home-heading h1 {font-family:var(--studio-display);font-weight:600;font-size:clamp(46px,5.5vw,82px);line-height:1.05;letter-spacing:-.035em}
+.at-shell .at-observatory-heading h1 {font-size:clamp(34px,3.8vw,53px);line-height:1.05;letter-spacing:-.03em}
+.at-shell .at-home-spec h2,.at-shell .at-observatory-perspective .at-side-heading h2 {
+  font-family:var(--studio-display);font-weight:600;line-height:1.1;letter-spacing:-.02em
+}
+.at-shell .at-home-spec h2 {font-size:36px}
+.at-shell .at-observatory-perspective .at-side-heading h2 {font-size:28px}
+.at-shell .at-observatory-next>strong,
+.at-shell .at-physical-choices-heading strong,
+.at-shell .at-physical-count-total strong,
+.at-shell .at-observatory-context strong,
+.at-shell .at-preview-caption strong,
+.at-shell .at-star-help-title {
+  font-family:var(--studio-display);font-weight:600;letter-spacing:-.01em;color:var(--studio-gold-light)
+}
+.at-shell .at-observatory-next>strong {font-size:26px}
+.at-shell .at-physical-count-total strong {font-size:24px}
+.at-shell .at-observatory-context strong {font-size:20px}
+.at-shell .at-observatory-stage .at-preview-caption strong {font-size:20px}
+.at-shell .at-kicker,
+.at-shell .at-decision-eyebrow,
+.at-shell .at-home-control-kicker {
+  font-family:var(--studio-sans);font-size:11px;font-weight:700;
+  letter-spacing:.15em;color:var(--studio-gold)
+}
+.at-shell .at-welcome-copy>p,.at-shell .at-stage-intro p,.at-shell .at-home-heading p {
+  color:var(--studio-muted);font-size:clamp(15px,1.3vw,18px);line-height:1.65
+}
+.at-shell .at-welcome-caption {font-family:var(--studio-sans);font-size:10px;font-weight:650;letter-spacing:.055em;color:var(--studio-subtle);gap:var(--studio-space-4)}
+.at-shell .at-welcome-copy>small,.at-shell .at-tiny-note,.at-shell .at-science-caveat,
+.at-shell .at-home-render-note,.at-shell .at-home-choice>small {
+  color:var(--studio-muted);font-size:12px;line-height:1.6
+}
+
+/* Same horizontal rhythm across the five chapters. Header tracks remain intact. */
+.at-shell .at-main {padding-inline:var(--studio-gutter)}
+.at-shell .at-stage-intro {padding-block:var(--studio-space-6) var(--studio-space-7)}
+.at-shell .at-welcome {gap:clamp(24px,4vw,64px)}
+.at-shell .at-welcome-caption {margin:var(--studio-space-5) 0 var(--studio-space-6)}
+.at-shell .at-header {
+  background:rgba(8,15,25,.94);border-bottom:1px solid var(--studio-line)
+}
+.at-shell .at-wordmark {font-family:var(--studio-sans);font-weight:800;color:var(--studio-ivory);letter-spacing:.075em}
+.at-shell .at-wordmark small {color:var(--studio-muted);font-size:9px;letter-spacing:.16em}
+.at-shell .at-header .at-steps>button {
+  font-family:var(--studio-sans);font-size:clamp(9px,.72vw,11px);letter-spacing:.035em;color:var(--studio-muted);
+  border-radius:var(--studio-radius-control);padding:8px 5px;
+}
+.at-shell .at-header .at-steps>button b {font-weight:650}
+.at-shell .at-header .at-steps>button span {border-color:var(--studio-line-control);font-size:10px}
+.at-shell .at-header .at-steps>button.is-current {background:var(--studio-surface-high);color:var(--studio-gold-light)}
+.at-shell .at-header .at-steps>button.is-current span {background:var(--studio-gold);border-color:var(--studio-gold);color:var(--studio-ink)}
+.at-shell .at-header .at-steps>button.is-done {color:#b4d0c2}
+.at-shell .at-footer {border-color:var(--studio-line);color:var(--studio-subtle);font-family:var(--studio-sans);font-size:10px;font-weight:600;letter-spacing:.07em}
+
+/* A common surface treatment. No changes to artwork/frame backgrounds. */
+.at-shell :is(.at-detection-panel,.at-decision,.at-moment-form,.at-observatory-perspective,
+  .at-observatory-next,.at-home-spec,.at-customer-order,.at-physical-choices,
+  .at-personal-room-controls,.at-assisted-design,.at-relight-suggestion) {
+  background:var(--studio-panel);border:1px solid var(--studio-line);
+  border-radius:var(--studio-radius-panel);box-shadow:var(--studio-shadow)
+}
+.at-shell :is(.at-detection-panel,.at-decision,.at-moment-form,.at-home-spec,.at-customer-order) {
+  padding:clamp(16px,2vw,24px);min-width:0
+}
+.at-shell .at-decision {gap:var(--studio-space-3)}
+.at-shell .at-moment-form {gap:var(--studio-space-4)}
+.at-shell .at-observatory-disclosure {
+  background:var(--studio-surface-low);border-color:var(--studio-line);border-radius:var(--studio-radius-control)
+}
+.at-shell .at-observatory-next {border-color:#74664f}
+.at-shell .at-customer-order {border-color:#74664f}
+.at-shell .at-panel-heading {font-family:var(--studio-sans);font-size:11px;font-weight:650;color:var(--studio-muted);letter-spacing:.08em}
+.at-shell .at-panel-heading span {color:var(--studio-gold)}
+.at-shell .at-moment-form label:not(.at-time-unknown) {
+  font-family:var(--studio-sans);font-size:13px;font-weight:650;letter-spacing:0;color:var(--studio-ivory);gap:var(--studio-space-2)
+}
+.at-shell :is(.at-moment-form,.at-customer-order,.at-assisted-design) :is(input:not([type=checkbox]):not([type=range]),textarea,select) {
+  min-width:0;border:1px solid var(--studio-line-control);background:var(--studio-surface-low);
+  color:var(--studio-ivory);border-radius:var(--studio-radius-control);font-family:var(--studio-sans);font-size:14px;
+  padding:11px 12px;min-height:44px
+}
+.at-shell :is(.at-moment-form,.at-customer-order,.at-assisted-design) :is(input,textarea)::placeholder {color:var(--studio-subtle)}
+.at-shell :is(.at-detection-foot label,.at-detection-foot button,.at-time-unknown,.at-place-results button,
+  .at-workshop-actions button,.at-observatory-edit .at-workshop-actions button,
+  .at-home-spec .at-home-choice-list button,.at-home-spec .at-home-wood-options strong,
+  .at-home-spec .at-home-finish legend,.at-home-choice legend,.at-home-spec .at-home-finish small,
+  .at-customer-order p,.at-customer-order label,.at-physical-choices p,.at-physical-choices small,
+  .at-observatory-next p,.at-observatory-disclosure>summary,.at-observatory-disclosure>summary small,
+  .at-observatory-perspective .at-side-heading p,.at-observatory-perspective .skw-orientation-copy) {
+  font-size:13px;line-height:1.55
+}
+.at-shell .at-time-unknown {font-size:13px!important;font-family:var(--studio-sans)!important}
+.at-shell .at-place-results button {min-height:44px}
+.at-shell .at-place-results {background:var(--studio-surface-low);border-color:var(--studio-line)}
+.at-shell .at-place-results button:hover {background:var(--studio-surface-high)}
+.at-shell .at-observatory-heading p {font-size:14px;color:var(--studio-muted)}
+.at-shell .at-observatory-perspective .skw-slider {font-size:12px}
+.at-shell .at-home-spec .at-home-finish small,.at-shell .at-observatory-disclosure>summary small {color:var(--studio-muted)}
+.at-shell .at-order-led-count {background:var(--studio-surface-low);border-color:var(--studio-line);border-radius:var(--studio-radius-control)}
+.at-shell .at-order-led-count strong {color:var(--studio-gold-light)}
+
+/* One CTA family, readable selection cards, and consistent focus. */
+.at-shell :is(.at-primary,.at-etsy-checkout,.at-ready-packet .at-etsy-checkout) {
+  background:var(--studio-primary);border:1px solid var(--studio-gold-light);
+  color:var(--studio-ink);border-radius:var(--studio-radius-control);
+  font-family:var(--studio-sans);font-weight:750;font-size:14px;line-height:1.35;
+  min-height:48px;padding:13px 18px;box-shadow:0 6px 18px rgba(0,0,0,.2)
+}
+.at-shell .at-welcome-main-action {min-height:56px;font-size:15px;padding-inline:20px}
+.at-shell :is(.at-outline,.at-detection-change-photo,.at-workshop-actions button,
+  .at-observatory-edit .at-workshop-actions button,.at-home-back,.at-home-choice-list button,
+  .at-home-lighting button,.at-home-wood-options button,.at-fit-list button) {
+  background:var(--studio-surface-low);border:1px solid var(--studio-line-control);
+  border-radius:var(--studio-radius-control);color:var(--studio-ivory);
+  font-family:var(--studio-sans);font-weight:650
+}
+.at-shell :is(.at-outline,.at-detection-change-photo,.at-home-back) {min-height:44px;font-size:13px}
+.at-shell .at-outline {color:var(--studio-gold-light)}
+.at-shell .at-option {
+  background:var(--studio-surface-low);border-color:var(--studio-line-control);
+  border-radius:var(--studio-radius-control);padding:var(--studio-space-3)
+}
+.at-shell .at-option strong {font-size:14px;color:var(--studio-ivory);line-height:1.45;font-weight:700;margin-bottom:5px}
+.at-shell .at-option small {font-size:13px;color:var(--studio-muted);line-height:1.5}
+.at-shell :is(.at-option.is-selected,.at-home-choice-list button[aria-pressed=true],
+  .at-home-wood-options button[aria-pressed=true],.at-home-lighting button[aria-pressed=true]) {
+  border-color:var(--studio-gold);background:var(--studio-surface-high);color:var(--studio-gold-light);
+  box-shadow:inset 0 0 0 1px rgba(220,193,153,.23)
+}
+.at-shell .at-fit-list button.is-selected {background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold-light)}
+.at-shell :is(.at-outline,.at-option,.at-detection-change-photo,.at-home-choice-list button,.at-home-wood-options button):hover:not(:disabled) {border-color:var(--studio-gold)}
+.at-shell :is(button,a,input,select,textarea,summary):focus-visible,
+.sky-mask-guided :is(button,a,input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--studio-focus);outline-offset:3px
+}
+.at-shell :is(button,input):disabled {cursor:not-allowed}
+.at-shell input[type=range],.at-shell input[type=checkbox] {accent-color:var(--studio-gold)}
+
+/* The editing portal uses the same tokens but stays a quiet, sans-serif tool.
+ * No larger header/dock footprint, animation, or canvas geometry changes. */
+.sky-mask-guided {font-family:var(--studio-sans);background:var(--studio-bg);color:var(--studio-ivory)}
+.sky-mask-guided .sky-mask-dialog,.sky-mask-guided .sky-mask-guided-header,.sky-mask-guided .sky-mask-guided-dock {
+  background:var(--studio-surface-low);border-color:var(--studio-line)
+}
+.sky-mask-guided .sky-mask-guided-workspace,.sky-mask-guided .sky-mask-canvas-scroll {background:var(--studio-bg)}
+.sky-mask-guided .sky-mask-guided-instruction h2 {color:var(--studio-ivory);font-family:var(--studio-sans);font-weight:700;letter-spacing:-.025em}
+.sky-mask-guided .sky-mask-guided-instruction p,.sky-mask-guided .sky-mask-canvas-legend,.sky-mask-guided .sky-mask-dock-status {color:var(--studio-muted)}
+.sky-mask-guided .sky-mask-guided-brand {color:var(--studio-gold);letter-spacing:.12em}
+.sky-mask-guided .sky-mask-guided-steps button {color:var(--studio-muted)}
+.sky-mask-guided .sky-mask-guided-steps button[aria-current=step] {background:var(--studio-surface-high);color:var(--studio-gold-light)}
+.sky-mask-guided .sky-mask-guided-steps button[aria-current=step] span {background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold)}
+.sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-zoom button,.sky-mask-dock-navigation button,
+  .sky-mask-dock-utilities button,.sky-mask-dock-selection button,.sky-mask-guided-header-actions button) {
+  background:var(--studio-surface);border-color:var(--studio-line-control);color:var(--studio-ivory);
+  border-radius:var(--studio-radius-control)
+}
+.sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-dock-selection button)[aria-pressed=true],
+.sky-mask-guided .sky-mask-zoom button.active {
+  background:var(--studio-gold);border-color:var(--studio-gold-light);color:var(--studio-ink)
+}
+.sky-mask-guided .sky-mask-dock-navigation button.sky-mask-primary {
+  background:var(--studio-primary);border-color:var(--studio-gold-light);color:var(--studio-ink);font-weight:750
+}
+.sky-mask-guided .sky-mask-floating-panel {
+  background:var(--studio-panel);border-color:var(--studio-line-control);border-radius:var(--studio-radius-panel)
+}
+.sky-mask-guided input[type=range],.sky-mask-guided input[type=checkbox] {accent-color:var(--studio-gold)}
+.sky-mask-guided .sky-mask-canvas-key .sky-mask-canvas-legend i:not([class]) {background:var(--studio-sky)}
+
+@media(max-width:680px) {
+  .at-shell h1 {font-size:clamp(40px,10vw,58px)}
+  .at-shell .at-home-heading h1 {font-size:clamp(40px,10vw,58px)}
+  .at-shell .at-stage-intro {padding-block:var(--studio-space-5) var(--studio-space-6)}
+  .at-shell .at-welcome-caption {gap:var(--studio-space-2) var(--studio-space-3)}
+  .at-shell .at-option small {font-size:12px}
+  .at-shell .at-home-spec .at-home-choice-list button {overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce) {
+  .at-shell .at-primary,.at-shell .at-option,.at-shell .at-home-wood-options button {transition:none}
+  .at-shell .at-primary:hover,.at-shell .at-home-wood-options button:hover {transform:none}
+}

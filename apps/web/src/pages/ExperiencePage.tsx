@@ -40,6 +40,7 @@ import { PREVIEW_FRAME_QUOTES, frameQuoteFor, loadFramePrices } from '../storefr
 import { etsyListingForFinish, canContinueToEtsy } from '../etsyCheckout'
 import type { FrameQuote } from '../storefrontPricing'
 import './ExperiencePage.css'
+import './StudioDesignSystem.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
