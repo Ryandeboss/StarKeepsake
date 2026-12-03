@@ -229,3 +229,22 @@
   background:linear-gradient(145deg,#142d3d,#0b1d2b);box-shadow:0 12px 32px #0008;
   font-size:13px;line-height:1.5;overscroll-behavior:contain}
 .skw-footline-count .at-star-count-help-content[hidden]{display:none}
+
+/* Signature star reveal is screen-only. Parent opacity lets the inner star
+   retain its original twinkle, color, hit region and computed coordinates. */
+.skw-reveal-action{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid #65737d;border-radius:8px;background:#142532;color:#f1dec0;font:600 11px Manrope,system-ui,sans-serif;cursor:pointer;letter-spacing:0}
+.skw-reveal-action:hover:not(:disabled){border-color:#dcc199;background:#1c303d}
+.skw-reveal-action:focus-visible{outline:2px solid #dcc199;outline-offset:2px}
+.skw-reveal-action:disabled{opacity:.5;cursor:not-allowed}
+.skw-revealing .skw-star-hit{animation:skw-real-star-reveal .65s cubic-bezier(.2,.65,.25,1) both;animation-delay:var(--skw-reveal-delay,0ms)}
+.skw-revealing>.immersive-photo-sky{animation:skw-atmosphere-reveal 1.55s ease-out both}
+.skw-revealing .skw-star-name{animation:skw-real-star-reveal .42s ease-out 1.25s both}
+.skw-reveal-caption{position:absolute;z-index:9;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:20px;border:1px solid #dcc19945;background:#071321b8;color:#f2dec0;font:600 10px Manrope,system-ui,sans-serif;letter-spacing:.14em;white-space:nowrap;pointer-events:none;animation:skw-reveal-caption 1.85s ease-in-out both}
+.skw-reveal-caption span{font-size:13px;color:#f6d8a2}
+@keyframes skw-real-star-reveal{from{opacity:0}to{opacity:1}}
+@keyframes skw-atmosphere-reveal{from{opacity:.35}to{opacity:1}}
+@keyframes skw-reveal-caption{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .skw-revealing .skw-star-hit,.skw-revealing>.immersive-photo-sky,.skw-revealing .skw-star-name{animation:none}
+ .skw-reveal-caption,.skw-reveal-action{display:none}
+}

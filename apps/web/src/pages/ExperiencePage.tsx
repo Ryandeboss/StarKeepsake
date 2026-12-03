@@ -165,6 +165,19 @@ function WizardLoader({kind,progress}: {kind:'detecting'|'calculating';progress:
 
 export function ExperiencePage() {
   const [stage,setStage]=useState<Stage>('welcome')
+  const [starRevealPlaying,setStarRevealPlaying]=useState(false)
+  const [starRevealId,setStarRevealId]=useState(0)
+  function startStarReveal(){
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    setStarRevealId(value=>value+1);setStarRevealPlaying(true)
+  }
+  function stopStarReveal(){setStarRevealPlaying(false)}
+  useEffect(()=>{
+    if(!starRevealPlaying)return
+    // An animation never holds up navigation or the actual calculated sky.
+    const timer=window.setTimeout(()=>setStarRevealPlaying(false),stage==='preview'?1950:0)
+    return ()=>window.clearTimeout(timer)
+  },[starRevealPlaying,starRevealId,stage])
   const [assisted,setAssisted]=useState(false)
   const [roomMode,setRoomMode]=useState<'none'|'own'|'sample'>('none')
   const [openRelight,setOpenRelight]=useState(false)
@@ -793,6 +806,7 @@ export function ExperiencePage() {
     }
     setChapterNotice(destination.notice)
     setError('')
+    if(destination.stage!==stage)stopStarReveal()
     capturePhotoTransition(destination.stage)
     setStage(destination.stage)
     if(destination.stage===stage)window.scrollTo({top:0,behavior:'auto'})
@@ -856,6 +870,7 @@ export function ExperiencePage() {
       setPhysicalMessage('')
       setPhysicalRestoreId(0)
       setProgress(100)
+      startStarReveal()
       setStage('preview')
     }catch(cause){
       if(version!==astronomyVersion.current)return
@@ -1370,6 +1385,8 @@ export function ExperiencePage() {
           <section className="at-preview-main" aria-label="Interactive sky and photograph">
             <SkyWorkshopPreview
               showroom={false} lightsOn={lightsOn} finish={finish}
+              revealPlaying={starRevealPlaying} revealId={starRevealId}
+              onReveal={startStarReveal} onStopReveal={stopStarReveal}
               starCountHelp={physicalView&&digitalOnlyCount>0?<StarCountHelp view={physicalView}
                 manual={design.physicalStarOverrides?.mode==='manual'}/>:undefined}
               stars={design.stars}
@@ -1379,11 +1396,11 @@ export function ExperiencePage() {
               heading={heading} pitch={pitch} fov={fov} skyHeight={skyPercent}
               photoFit={photoFit} glow={atmosphericGlow} tone={skyTone}
               maskAlpha={savedAlpha} maskDimensions={dimensions}
-              showPerspectiveGuide={showPerspectiveGuide}
+              showPerspectiveGuide={showPerspectiveGuide&&!starRevealPlaying}
               editingPhysicalStars={false}
-              onPerspectiveInteract={()=>setShowPerspectiveGuide(false)}
-              onHeading={v=>{setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(v))}}
-              onPitch={v=>{setShowPerspectiveGuide(false);setPitch(clampWorkshopPitch(v))}}/>
+              onPerspectiveInteract={()=>{stopStarReveal();setShowPerspectiveGuide(false)}}
+              onHeading={v=>{stopStarReveal();setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(v))}}
+              onPitch={v=>{stopStarReveal();setShowPerspectiveGuide(false);setPitch(clampWorkshopPitch(v))}}/>
             <div className="at-preview-caption">
               <div><span>LOCATION & DATE</span><strong>{chosenName}</strong>
                 <small>{date}</small></div>
@@ -1391,7 +1408,7 @@ export function ExperiencePage() {
                 <strong>{design.stars.length} Hipparcos stars</strong>
                 <small>The illuminated stars are selected in Chapter 05.</small></div>
             </div>
-            <div className="at-observatory-quick-controls">
+            <div className="at-observatory-quick-controls" onPointerDownCapture={stopStarReveal} onKeyDownCapture={stopStarReveal}>
               {placement==='above'&&<details className="at-observatory-disclosure">
                 <summary><span>Photo framing</span>
                   <small>{skyPercent}% sky · Fit and crop</small></summary>
@@ -1425,7 +1442,7 @@ export function ExperiencePage() {
               </details>
             </div>
           </section>
-          <aside className="at-preview-sidebar" aria-label="Perspective and workshop controls">
+          <aside className="at-preview-sidebar" aria-label="Perspective and workshop controls" onPointerDownCapture={stopStarReveal} onKeyDownCapture={stopStarReveal}>
             <section className="at-observatory-perspective" aria-label="Camera perspective controls">
               <div className="at-side-heading">
                 <span className="at-kicker">01 / VIEW CONTROLS</span>
@@ -1433,10 +1450,10 @@ export function ExperiencePage() {
                 <p>Face a direction, then fine-tune your view.</p>
               </div>
               <SkyWorkshopOrientation heading={heading} pitch={pitch} fov={fov}
-                onHeading={v=>{setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(v))}}
-                onPitch={v=>{setShowPerspectiveGuide(false);setPitch(clampWorkshopPitch(v))}}
-                onFov={v=>{setShowPerspectiveGuide(false);setFov(v)}}
-                onReset={()=>{setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(suggestedObserverHeading(design.stars)));setPitch(18);setFov(105)}}/>
+                onHeading={v=>{stopStarReveal();setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(v))}}
+                onPitch={v=>{stopStarReveal();setShowPerspectiveGuide(false);setPitch(clampWorkshopPitch(v))}}
+                onFov={v=>{stopStarReveal();setShowPerspectiveGuide(false);setFov(v)}}
+                onReset={()=>{stopStarReveal();setShowPerspectiveGuide(false);setHeading(wrapWorkshopHeading(suggestedObserverHeading(design.stars)));setPitch(18);setFov(105)}}/>
             </section>
             <details className="at-observatory-disclosure at-observatory-edit">
               <summary><span>Change the original details</span>

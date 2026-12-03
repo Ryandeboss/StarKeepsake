@@ -684,3 +684,23 @@ test('chapter motion follows actual navigation and does not delay customer stage
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)/)
   assert.doesNotMatch(css,/\.sky-mask-guided|\.skw-artwork|pointer-events:none[^}]*position:fixed/)
 })
+
+test('signature reveal animates actual catalogue stars only in Chapter 04',()=>{
+  const preview=file('../src/components/SkyWorkshopPreview.tsx')
+  const css=file('../src/components/SkyWorkshopPreview.css')
+  const delay=file('../src/starReveal.ts')
+  assert.match(studio,/setProgress\(100\)\s*startStarReveal\(\)\s*setStage\('preview'\)/)
+  assert.match(studio,/revealPlaying=\{starRevealPlaying\}/)
+  assert.match(studio,/stage==='preview'\?1950:0/)
+  assert.match(preview,/const revealEnabled=!showroom&&!editingPhysicalStars/)
+  assert.match(preview,/starRevealDelay\(star.magnitude\)/)
+  assert.match(preview,/onStopReveal\?\.\(\)/)
+  assert.match(preview,/Skip reveal/)
+  assert.match(preview,/Replay star reveal/)
+  assert.match(css,/\.skw-revealing \.skw-star-hit\{animation:/)
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/)
+  assert.match(delay,/\(magnitude\+1.5\)\/8/)
+  assert.doesNotMatch(delay,/Math\.random|physicalStarIds|projectObserverStar/)
+  const chapter5=studio.split("stage==='home'&&")[1]
+  assert.doesNotMatch(chapter5,/revealPlaying=\{starRevealPlaying\}/)
+})

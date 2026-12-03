@@ -63,3 +63,16 @@ test('star animation parameters are stable and gentle for visible bright stars',
   assert.ok(a.duration>=3)
   assert.notEqual(a.delay,c.delay)
 })
+
+// The reveal is only an opacity schedule, not a new star catalogue.
+import { starRevealDelay } from '../src/starReveal.ts'
+test('signature reveal orders real stars by inverse apparent magnitude',()=>{
+  const magnitudes=[-1.46,0,1.5,3,4.5,6.5]
+  const delays=magnitudes.map(starRevealDelay)
+  for(let i=1;i<delays.length;i++)assert.ok(delays[i]>delays[i-1])
+  assert.equal(starRevealDelay(2),starRevealDelay(2))
+  assert.equal(starRevealDelay(-20),0)
+  assert.equal(starRevealDelay(20),1100)
+  assert.equal(starRevealDelay(NaN),1100)
+  assert.ok(delays.every(delay=>delay+650<1950))
+})

@@ -11,10 +11,15 @@ import { maskWorkingDimensions } from '../skyMaskMath'
 import { skyAbovePhotoStyle, skyAboveArtworkAspect } from '../frameSkyBalance'
 import type { AbovePhotoFitMode } from '../frameSkyBalance'
 import { wrapWorkshopHeading, clampWorkshopPitch, observerPointInPanel } from '../skyWorkshopMath'
+import { starRevealDelay } from '../starReveal'
 import './SkyWorkshopPreview.css'
 
 type Props = {
   stars: DesignSpec['stars']
+  revealPlaying?:boolean
+  revealId?:number
+  onReveal?:()=>void
+  onStopReveal?:()=>void
   physicalStarIds?: ReadonlySet<number>
   starCountHelp?: ReactNode
   editingPhysicalStars?: boolean
@@ -48,6 +53,7 @@ const SKY_DIRECTION_PRESETS = [
 
 export function SkyWorkshopPreview({
   stars, physicalStarIds, starCountHelp, editingPhysicalStars=false, onTogglePhysicalStar,
+  revealPlaying=false,revealId=0,onReveal,onStopReveal,
   photoUrl, cutoutUrl, layout, imageAspect,
   heading, pitch, fov, skyHeight, photoFit, glow, tone, maskAlpha, maskDimensions,
   showPerspectiveGuide, showroom, lightsOn, finish,
@@ -80,9 +86,12 @@ export function SkyWorkshopPreview({
     return maskAlpha[y*width+x]<110
   }), [stars, heading, pitch, fov,layout,panelAspect,maskAlpha,maskDimensions])
   const activeStar=visible.find(item=>item.star.hipparcosId===(hoveredHip??focusedHip))
+  const revealEnabled=!showroom&&!editingPhysicalStars&&Boolean(onReveal)
+  const revealing=revealEnabled&&revealPlaying&&visible.length>0
 
   function start(event: ReactPointerEvent<HTMLDivElement>) {
     if (showroom || event.button !== 0 || (event.target as Element).closest('[data-star-hit]')) return
+    onStopReveal?.()
     onPerspectiveInteract()
     drag.current = { x:event.clientX,y:event.clientY,heading,pitch }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -96,6 +105,7 @@ export function SkyWorkshopPreview({
   function onKeys(event: KeyboardEvent<HTMLDivElement>) {
     if (showroom || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return
     event.preventDefault()
+    onStopReveal?.()
     onPerspectiveInteract()
     if (event.key==='ArrowLeft') onHeading(wrapWorkshopHeading(heading-7))
     if (event.key==='ArrowRight') onHeading(wrapWorkshopHeading(heading+7))
@@ -105,7 +115,7 @@ export function SkyWorkshopPreview({
 
   // Restore the original Sky Lab's camera-relative photographic sky:
   // skyRgb paints atmosphere only; every star still comes from Hipparcos.
-  const sky = <div className={`skw-star-atmosphere skw-tone-${tone}`}
+  const sky = <div className={`skw-star-atmosphere skw-tone-${tone}${revealing?' skw-revealing':''}`}
     aria-label={`${visible.length} catalogue stars projected for your chosen direction`}>
     <SkyAtmosphereCanvas heading={heading} pitch={pitch} fov={fov} enhanced={true} horizonGlow={glow}/>
     <div className="skw-color-grade" aria-hidden="true"/>
@@ -131,12 +141,13 @@ export function SkyWorkshopPreview({
           aria-label={editingPhysicalStars?
             `${physicalStarIds?.has(star.hipparcosId)?'Remove':'Add'} physical LED for HIP ${star.hipparcosId}, magnitude ${star.magnitude.toFixed(2)}`:
             `Explore ${starDescription(star)} in the SIMBAD catalogue`}
-          onPointerDown={event=>event.stopPropagation()}
+          onPointerDown={event=>{onStopReveal?.();event.stopPropagation()}}
           onMouseEnter={()=>setHoveredHip(star.hipparcosId)}
           onMouseLeave={()=>setHoveredHip(null)}
-          onFocus={()=>setFocusedHip(star.hipparcosId)}
+          onFocus={()=>{onStopReveal?.();setFocusedHip(star.hipparcosId)}}
           onBlur={()=>setFocusedHip(null)}>
-          <g className="skw-star-hit">
+          <g className="skw-star-hit"
+            style={revealing?{'--skw-reveal-delay':starRevealDelay(star.magnitude)+'ms'} as CSSProperties:undefined}>
             {editingPhysicalStars&&<circle cx={point.x} cy={point.y} r={Math.max(12,optics.haloRadius*.85)}
               fill="none" stroke={physicalStarIds?.has(star.hipparcosId)?'#f9d99d':'#7899a7'}
               strokeWidth={physicalStarIds?.has(star.hipparcosId)?2.7:1.6}
@@ -182,6 +193,10 @@ export function SkyWorkshopPreview({
     <div className="skw-topline">
       <span>YOUR NIGHT / LIVE FRAME</span>
       <span>LOOKING {Math.round(heading)}° · UP {Math.round(pitch)}°</span>
+      {revealEnabled&&<button type="button" className="skw-reveal-action" disabled={!visible.length}
+        onClick={revealing?onStopReveal:onReveal}>
+        {revealing?'Skip reveal':'✧ Replay star reveal'}
+      </button>}
     </div>
     <div className="skw-frame-rail"
       onPointerMove={event=>{
@@ -206,6 +221,7 @@ export function SkyWorkshopPreview({
           tabIndex={showroom?-1:0} onPointerDown={start} onPointerMove={move}
           onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
           onKeyDown={onKeys}>
+          {revealing&&<div key={revealId} className="skw-reveal-caption" aria-hidden="true">THE SKY REMEMBERS<span>✦</span></div>}
           {layout === 'within' ? <>
             {sky}
             <img className="skw-foreground" src={cutoutUrl || photoUrl}
@@ -219,7 +235,7 @@ export function SkyWorkshopPreview({
                 style={skyAbovePhotoStyle(photoFit)} draggable={false}/>
             </div>
           </>}
-          {showPerspectiveGuide && !showroom && <div className="skw-gesture-guide" aria-hidden="true">
+          {showPerspectiveGuide && !showroom && !revealing && <div className="skw-gesture-guide" aria-hidden="true">
             <div className="skw-gesture-track"/>
             <div className="skw-gesture-cursor">
               <svg width="31" height="38" viewBox="0 0 32 39" aria-hidden="true">
