@@ -45,6 +45,7 @@ import { CinematicWelcomeArt } from '../components/CinematicWelcomeArt'
 import './CinematicWelcome.css'
 import { useChapterMotion } from '../components/useChapterMotion'
 import './ChapterMotion.css'
+import './StudioInteractions.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -69,7 +70,7 @@ function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;m
     onKeyDown={event=>{if(event.key==='Escape'){setPinned(false);setHovered(false)}}}>
     <button type="button" className="at-star-count-help-trigger" aria-expanded={expanded}
       aria-controls={id} onClick={()=>{setPinned(value=>!value);setHovered(false)}}>
-      Why are some stars not illuminated?
+      <span className="at-help-icon" aria-hidden="true">?</span> Why are some stars not illuminated?
     </button>
     <div id={id} className="at-star-count-help-content" hidden={!expanded}>
       <div className="at-star-help-title">From sky to keepsake</div>
@@ -1228,14 +1229,14 @@ export function ExperiencePage() {
               onClick={()=>setPlacement('within')}>
               <span className="at-option-mini is-within"><i>✦ ✧</i><b/></span>
               <span><strong>Stars woven into your photograph</strong><small>{detected&&detected.skyPercent>=3?'Sky detected — mark and polish the sky before continuing.':'Mark the sky yourself, then polish the photograph.'}</small></span>
-              <span className="at-radio">✦</span>
+              <span className="at-radio" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
             </button>
             <button type="button" aria-pressed={placement==='above'}
               className={`at-option ${placement==='above'?'is-selected':''}`}
               onClick={()=>setPlacement('above')}>
               <span className="at-option-mini is-above"><i>✦ ✧</i><b/></span>
               <span><strong>A new sky above your memory</strong><small>{detected&&detected.skyPercent<3?'No clear sky detected — recommended. Keep the entire photo intact.':'Keep the photo intact and place a separate starry sky above it.'}</small></span>
-              <span className="at-radio">✦</span>
+              <span className="at-radio" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
             </button>
             <button type="button" className="at-primary at-wide" onClick={choosePlacement}>
               {placement==='within'?'Open photo polishing studio':'Continue with a sky above'} <span>↗</span>
@@ -1717,6 +1718,7 @@ export function ExperiencePage() {
                     disabled={orderBusy||saveBusy}
                     onClick={()=>{setFinish(choice.id);setRoom(choice.scene)}}>
                     <i className={`at-home-wood-swatch at-swatch-${choice.id}`} aria-hidden="true"/>
+                    <span className="at-finish-check" aria-hidden="true">✓</span>
                     <strong>{choice.id==='walnut'?'Two-tone walnut':
                       choice.id==='ebony'?'Matte black':'Natural oak (legacy)'}</strong>
                     <span className="at-frame-option-depth">{choice.id==='walnut'?'2.5″ deep':
@@ -1741,13 +1743,13 @@ export function ExperiencePage() {
                 disabled={orderBusy||saveBusy}
                 value={inscription} placeholder="e.g. The night our story began"
                 onChange={event=>setInscription(event.target.value)}/>
-              <button type="button" className="at-outline at-wide" disabled={saveBusy||restoreBusy}
+              <button type="button" className="at-outline at-wide" disabled={saveBusy||restoreBusy} aria-busy={saveBusy} data-saved={savedCurrent?'true':undefined}
                 onClick={()=>void saveDesignNow()}>
                 {saveBusy?'Saving draft…':savedCurrent?'✓ Draft saved':'Save draft for later'}
               </button>
               {saveError&&<p role="alert" className="at-error">{saveError}</p>}
               {!currentOrder&&<button type="button" className="at-primary at-wide"
-                disabled={orderBusy||saveBusy||restoreBusy} onClick={()=>void buildOrderPacket()}>
+                disabled={orderBusy||saveBusy||restoreBusy} aria-busy={orderBusy} onClick={()=>void buildOrderPacket()}>
                 {orderBusy?<><span className="at-order-button-spinner" aria-hidden="true"/>
                   Preparing your keepsake…</>:
                   <>Save design &amp; prepare Etsy order <span aria-hidden="true">✦</span></>}
@@ -1788,7 +1790,7 @@ export function ExperiencePage() {
                     <span className="at-order-reference" aria-label="Your unique Design ID">
                       {currentOrder.manifest.reference}
                     </span>
-                    <button type="button" className="at-etsy-copy-id" onClick={()=>
+                    <button type="button" className="at-etsy-copy-id" data-copied={copied==='order'?'true':undefined} onClick={()=>
                       void copyWithFeedback(currentOrder.manifest.reference,'order')}>
                       {copied==='order'?'✓ Copied! Ready to paste on Etsy':'Copy my Design ID'}
                     </button>

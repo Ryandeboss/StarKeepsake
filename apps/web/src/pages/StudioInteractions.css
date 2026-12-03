@@ -1,0 +1,188 @@
+/* Phase 5 — responsive customer controls. No navigation delays or artwork motion.
+ * Scope all effects to real controls; do not animate canvas, file input, owner
+ * dashboard, star hit targets, or disabled/busy actions.
+ */
+.at-shell,
+.sky-mask-guided {
+  --studio-interaction-ease:cubic-bezier(.2,.75,.25,1);
+  --studio-interaction-fast:150ms;
+  --studio-interaction-medium:240ms;
+  --studio-interaction-halo:0 0 0 3px #dcc19919;
+}
+.at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-detection-change-photo,
+  .at-cinematic-drop,.at-home-back,.at-search-field button,.at-place-results button,
+  .at-workshop-actions button,.at-home-choice-list button,.at-home-wood-options button,
+  .at-home-lighting button,.at-fit-list button,.at-tone-choice button,.at-physical-reset,
+  .at-physical-choice-list button,.at-physical-choice-actions button,.at-physical-choices-heading button,
+  .skw-compass-buttons button,.skw-reset,.skw-reveal-action,.at-etsy-copy-id) {
+  transition:background-color var(--studio-interaction-fast) ease,
+    border-color var(--studio-interaction-fast) ease,color var(--studio-interaction-fast) ease,
+    box-shadow var(--studio-interaction-medium) var(--studio-interaction-ease),
+    transform var(--studio-interaction-fast) var(--studio-interaction-ease),
+    filter var(--studio-interaction-fast) ease;
+}
+.at-shell :is(.at-primary,.at-etsy-checkout):not(.at-welcome-main-action) {
+  position:relative;isolation:isolate;overflow:hidden
+}
+.at-shell :is(.at-primary,.at-etsy-checkout):not(.at-welcome-main-action)::before {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(112deg,transparent 27%,#fff7 46%,transparent 66%);
+  transform:translateX(-120%);transition:transform 650ms var(--studio-interaction-ease)
+}
+.at-shell .at-primary>span:not(.at-order-button-spinner),
+.at-shell .at-detection-change-photo>span:last-child {
+  display:inline-block;transition:transform var(--studio-interaction-medium) var(--studio-interaction-ease)
+}
+@media(hover:hover) and (pointer:fine){
+  .at-shell :is(.at-primary,.at-etsy-checkout):not(:disabled):not([aria-busy=true]):hover {
+    transform:translateY(-2px);filter:brightness(1.035);
+    box-shadow:0 9px 24px #0004,0 0 24px #dcc1992b
+  }
+  .at-shell :is(.at-primary,.at-etsy-checkout):not(.at-welcome-main-action):not(:disabled):not([aria-busy=true]):hover::before {transform:translateX(120%)}
+  .at-shell .at-primary:not(:disabled):not([aria-busy=true]):hover>span:not(.at-order-button-spinner),
+  .at-shell .at-detection-change-photo:not(:disabled):hover>span:last-child {transform:translate(2px,-2px)}
+  .at-shell :is(.at-outline,.at-option,.at-detection-change-photo,.at-home-back,.at-workshop-actions button,
+    .at-home-choice-list button,.at-home-wood-options button,.at-home-lighting button,.at-fit-list button,
+    .at-tone-choice button,.at-physical-choice-list button,.skw-compass-buttons button,.skw-reset,.skw-reveal-action):not(:disabled):hover {
+    border-color:var(--studio-gold);box-shadow:var(--studio-interaction-halo);filter:brightness(1.06)
+  }
+  .at-shell :is(.at-option,.at-home-wood-options button):not(:disabled):hover {transform:translateY(-2px)}
+  .at-shell .at-place-results button:not(:disabled):hover {background:var(--studio-surface-high)}
+}
+/* Press feedback does not fire for disabled/pending controls. */
+.at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-home-wood-options button,
+  .at-home-choice-list button,.at-fit-list button,.at-tone-choice button,.at-search-field button,
+  .at-home-lighting button,.at-etsy-copy-id):not(:disabled):not([aria-busy=true]):active {
+  transform:scale(.985);filter:brightness(.97)
+}
+.at-shell :is(button,a)[aria-busy=true] {transform:none;cursor:wait;filter:none}
+.at-shell button:disabled {transform:none;filter:none}
+.at-shell :is(.at-primary,.at-option,.at-outline,.at-home-wood-options button):disabled:hover {transform:none;filter:none;box-shadow:none}
+
+/* True selection is driven by aria-pressed, never by hover. */
+.at-shell .at-option .at-radio {
+  display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--studio-line-control);
+  border-radius:50%;color:var(--studio-ink);background:transparent;
+  transition:background-color var(--studio-interaction-medium),border-color var(--studio-interaction-medium)
+}
+.at-shell .at-option .at-radio svg {opacity:0;transform:scale(.65);transition:opacity var(--studio-interaction-fast),transform var(--studio-interaction-medium) var(--studio-interaction-ease)}
+.at-shell .at-option[aria-pressed=true] .at-radio {background:var(--studio-gold);border-color:var(--studio-gold-light)}
+.at-shell .at-option[aria-pressed=true] .at-radio svg {opacity:1;transform:scale(1)}
+.at-shell .at-home-wood-options button {position:relative}
+.at-shell .at-finish-check {
+  position:absolute;z-index:1;top:7px;right:7px;width:22px;height:22px;display:grid;place-items:center;
+  border-radius:50%;background:var(--studio-gold-light);color:var(--studio-ink);font-size:13px;font-weight:800;
+  opacity:0;transform:scale(.75);pointer-events:none;transition:opacity var(--studio-interaction-fast),transform var(--studio-interaction-medium) var(--studio-interaction-ease)
+}
+.at-shell .at-home-wood-options button[aria-pressed=true] .at-finish-check {opacity:1;transform:scale(1)}
+.at-shell :is(.at-home-choice-list button,.at-home-lighting button,.at-tone-choice button,.at-physical-choice-list button)[aria-pressed=true] {
+  border-color:var(--studio-gold);box-shadow:inset 0 0 0 1px #dcc19936
+}
+.at-shell :is(.at-moment-form,.at-assisted-design,.at-customer-order) :is(input:not([type=range]):not([type=checkbox]),textarea,select) {
+  transition:border-color var(--studio-interaction-fast),box-shadow var(--studio-interaction-fast)
+}
+.at-shell :is(.at-moment-form,.at-assisted-design,.at-customer-order) :is(input:not([type=range]):not([type=checkbox]),textarea,select):focus-visible {
+  border-color:var(--studio-gold);box-shadow:var(--studio-interaction-halo)
+}
+.at-shell .at-etsy-copy-id[data-copied=true],.at-shell .at-outline[data-saved=true] {
+  background:#1b3a32;border-color:#9ac5ab;color:#e0f5e6
+}
+
+/* Native disclosures retain keyboard and browser semantics. Modern browsers
+ * can animate intrinsic height; older ones get an unobtrusive opening fade. */
+.at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private) {
+  transition:border-color var(--studio-interaction-medium),background-color var(--studio-interaction-medium)
+}
+.at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)[open] {border-color:#667b83}
+.at-shell .at-observatory-disclosure>summary::after {
+  content:"";width:8px;height:8px;border-right:1.5px solid var(--studio-gold);
+  border-bottom:1.5px solid var(--studio-gold);transform:translateY(-70%) rotate(45deg);
+  transition:transform var(--studio-interaction-medium) var(--studio-interaction-ease)
+}
+.at-shell .at-observatory-disclosure[open]>summary::after {content:"";transform:translateY(-30%) rotate(225deg)}
+@media(hover:hover) and (pointer:fine){
+  .at-shell .at-observatory-disclosure>summary:hover {background:var(--studio-surface-high)}
+}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content) {
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private) {
+    interpolate-size:allow-keywords
+  }
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)::details-content {
+    block-size:0;overflow:clip;opacity:0;
+    transition:block-size 240ms var(--studio-interaction-ease),opacity 170ms ease,content-visibility 240ms allow-discrete
+  }
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)[open]::details-content {block-size:auto;opacity:1}
+}
+@supports not ((interpolate-size:allow-keywords) and selector(details::details-content)){
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)[open]>:not(summary) {animation:studio-disclosure-in 190ms ease-out both}
+}
+@keyframes studio-disclosure-in{from{opacity:.3}to{opacity:1}}
+
+/* Existing accessible star help: preserve hover/click, Escape and outside-click. */
+.at-shell .at-star-count-help-trigger {
+  display:inline-flex;align-items:center;gap:6px;color:var(--studio-gold-light);
+  text-decoration-color:#dcc19970;text-decoration-thickness:1px;transition:color var(--studio-interaction-fast),text-decoration-color var(--studio-interaction-fast)
+}
+.at-shell .at-help-icon {
+  display:inline-grid;place-items:center;flex:none;width:18px;height:18px;
+  border:1px solid #dcc19985;border-radius:50%;font:700 11px Manrope,system-ui,sans-serif;
+  color:var(--studio-gold-light);transition:background-color var(--studio-interaction-fast),color var(--studio-interaction-fast)
+}
+.at-shell .at-star-count-help-trigger[aria-expanded=true] .at-help-icon {background:var(--studio-gold);color:var(--studio-ink)}
+.at-shell .at-star-count-help-trigger:hover {text-decoration-color:var(--studio-gold-light);color:var(--studio-ivory)}
+.at-shell .at-star-count-help-content:not([hidden]) {
+  background:var(--studio-panel);border-color:var(--studio-line-control);border-radius:12px;
+  box-shadow:0 12px 32px #0006;animation:studio-help-in 170ms var(--studio-interaction-ease) both
+}
+@keyframes studio-help-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Editor feedback is intentionally non-moving. Tooltips use native title,
+ * and existing status/instruction text remains the primary explanation. */
+.sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-zoom button,.sky-mask-dock-navigation button,
+  .sky-mask-dock-utilities button,.sky-mask-dock-selection button,.sky-mask-guided-header-actions button) {
+  transition:background-color var(--studio-interaction-fast),color var(--studio-interaction-fast),
+    border-color var(--studio-interaction-fast),box-shadow var(--studio-interaction-fast)
+}
+@media(hover:hover) and (pointer:fine){
+  .sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-zoom button,.sky-mask-dock-navigation button,
+    .sky-mask-dock-utilities button,.sky-mask-dock-selection button,.sky-mask-guided-header-actions button):not(:disabled):hover {border-color:var(--studio-gold);box-shadow:var(--studio-interaction-halo)}
+}
+.sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-dock-selection button)[aria-pressed=true] {
+  box-shadow:inset 0 0 0 1px #fff4db45
+}
+.sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-dock-navigation button,.sky-mask-dock-utilities button):not(:disabled):active {box-shadow:inset 0 0 0 2px #dcc19965}
+.sky-mask-guided .sky-mask-floating-panel {animation:studio-help-in 170ms var(--studio-interaction-ease) both}
+@media(prefers-reduced-motion:reduce){
+  .at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-detection-change-photo,.at-cinematic-drop,
+    .at-home-back,.at-search-field button,.at-place-results button,.at-workshop-actions button,.at-home-choice-list button,
+    .at-home-wood-options button,.at-home-lighting button,.at-fit-list button,.at-tone-choice button,.at-physical-reset,
+    .at-physical-choice-list button,.at-physical-choice-actions button,.at-physical-choices-heading button,
+    .skw-compass-buttons button,.skw-reset,.skw-reveal-action,.at-etsy-copy-id),
+  .at-shell .at-primary>span,.at-shell .at-detection-change-photo>span:last-child,
+  .at-shell .at-option .at-radio,.at-shell .at-option .at-radio svg,.at-shell .at-finish-check,
+  .at-shell .at-observatory-disclosure>summary::after,.at-shell .at-help-icon,
+  .sky-mask-guided :is(button.sky-mask-dock-tool,.sky-mask-zoom button,.sky-mask-dock-navigation button,.sky-mask-dock-utilities button,.sky-mask-dock-selection button,.sky-mask-guided-header-actions button) {transition:none}
+  .at-shell :is(.at-primary,.at-etsy-checkout,.at-option,.at-home-wood-options button):hover,
+  .at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-home-wood-options button,.at-home-choice-list button,.at-fit-list button,.at-tone-choice button,.at-search-field button,.at-home-lighting button,.at-etsy-copy-id):active,
+  .at-shell .at-primary:hover>span:not(.at-order-button-spinner),.at-shell .at-detection-change-photo:hover>span:last-child {transform:none}
+  .at-shell :is(.at-primary,.at-etsy-checkout):not(.at-welcome-main-action)::before {display:none}
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)[open]>:not(summary),
+  .at-shell .at-star-count-help-content:not([hidden]),.sky-mask-guided .sky-mask-floating-panel {animation:none}
+  @supports selector(details::details-content){
+    .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private)::details-content {transition:none}
+  }
+}
+
+@media(hover:none),(pointer:coarse){
+  .at-shell :is(.at-primary,.at-option,.at-home-wood-options button):hover{transform:none;filter:none}
+  .at-shell .at-cinematic-welcome .at-welcome-main-action:hover:not(:disabled){transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-home-wood-options button,.at-home-choice-list button,.at-fit-list button,.at-tone-choice button,.at-search-field button,.at-home-lighting button,.at-etsy-copy-id):not(:disabled):hover,
+  .at-shell :is(.at-primary,.at-etsy-checkout,.at-outline,.at-option,.at-home-wood-options button,.at-home-choice-list button,.at-fit-list button,.at-tone-choice button,.at-search-field button,.at-home-lighting button,.at-etsy-copy-id):not(:disabled):not([aria-busy=true]):active,
+  .at-shell .at-primary:not(:disabled):not([aria-busy=true]):hover>span:not(.at-order-button-spinner),
+  .at-shell .at-detection-change-photo:not(:disabled):hover>span:last-child{transform:none}
+  .at-shell :is(.at-moment-form,.at-assisted-design,.at-customer-order) :is(input,textarea,select),
+  .at-shell :is(.at-observatory-disclosure,.at-maker-backup,.at-saved-design-private),
+  .at-shell .at-star-count-help-trigger{transition:none}
+}

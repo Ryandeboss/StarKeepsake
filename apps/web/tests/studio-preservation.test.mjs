@@ -704,3 +704,21 @@ test('signature reveal animates actual catalogue stars only in Chapter 04',()=>{
   const chapter5=studio.split("stage==='home'&&")[1]
   assert.doesNotMatch(chapter5,/revealPlaying=\{starRevealPlaying\}/)
 })
+
+test('customer microinteractions follow actual selection and busy state without editing geometry',()=>{
+  const css=file('../src/pages/StudioInteractions.css')
+  assert.match(studio,/import '\.\/StudioInteractions\.css'/)
+  assert.match(studio,/className="at-radio" aria-hidden="true"/)
+  assert.match(studio,/className="at-finish-check" aria-hidden="true"/)
+  assert.match(studio,/aria-busy=\{orderBusy\}/)
+  assert.match(studio,/aria-busy=\{saveBusy\}/)
+  assert.match(studio,/data-copied=\{copied==='order'\?'true':undefined\}/)
+  assert.match(css,/\.at-option\[aria-pressed=true\] \.at-radio/)
+  assert.match(css,/\.at-home-wood-options button\[aria-pressed=true\] \.at-finish-check/)
+  assert.match(css,/not\(\[aria-busy=true\]\)/)
+  assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/)
+  assert.match(css,/@supports \(interpolate-size:allow-keywords\)/)
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/)
+  assert.doesNotMatch(css,/\.skw-artwork|\.sky-mask-canvas-scroll|\.production-dashboard|:root\s*\{/)
+  assert.match(horizonPolish,/title=\{editProtection\?'Paint over subjects to keep them bright'/)
+})
