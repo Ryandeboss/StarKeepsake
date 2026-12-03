@@ -645,3 +645,21 @@ test('phase-one customer design system is shared by the workshop and editor, not
   assert.doesNotMatch(tokens,/:root\s*\{|\.studio-module-dialog|\.production-dashboard|\.skw-frame\s*\{|\.skw-artwork\s*\{/)
   assert.doesNotMatch(tokens,/\.sky-mask-guided \.sky-mask-canvas-scroll\s*\{[^}]*\b(?:height|width|flex|padding)\s*:/)
 })
+
+test('cinematic welcome is presentation-only and preserves photo upload and resume',()=>{
+  const welcome=studio.split("{stage==='welcome'&&")[1].split("{(stage==='detecting'||stage==='calculating')")[0]
+  const hero=file('../src/components/CinematicWelcomeArt.tsx')
+  const css=file('../src/pages/CinematicWelcome.css')
+  assert.match(welcome,/<CinematicWelcomeArt photoUrl=\{photoUrl\}\/>/)
+  assert.match(welcome,/onDrop=\{onDrop\}/)
+  assert.match(welcome,/if\(photo\)goToChapter\(1\);else upload.current\?\.click\(\)/)
+  assert.match(welcome,/ILLUSTRATIVE PRODUCT CONCEPT/)
+  assert.match(hero,/photoUrl\|\|'\/showroom\/hero-night-study.svg'/)
+  assert.match(hero,/prefers-reduced-motion: reduce/)
+  assert.match(hero,/onPointerLeave=\{resetTilt\}/)
+  assert.doesNotMatch(hero,/fetch\(|createTrialPhoto|generateAstronomy|localStorage|Math\.random/)
+  assert.match(css,/cinematic-float/)
+  assert.match(css,/cinematic-star-drift/)
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/)
+  assert.match(css,/@media\(max-width:960px\)/)
+})

@@ -41,6 +41,8 @@ import { etsyListingForFinish, canContinueToEtsy } from '../etsyCheckout'
 import type { FrameQuote } from '../storefrontPricing'
 import './ExperiencePage.css'
 import './StudioDesignSystem.css'
+import { CinematicWelcomeArt } from '../components/CinematicWelcomeArt'
+import './CinematicWelcome.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -1111,7 +1113,7 @@ export function ExperiencePage() {
         <button type="button" onClick={()=>{window.history.replaceState(null,'',window.location.pathname);setRestoreError('')}}>
           Start a new design</button>
       </div>}
-      {stage==='welcome'&&<section className="at-welcome at-appear">
+      {stage==='welcome'&&<section className="at-welcome at-cinematic-welcome">
         <div className="at-welcome-copy">
           <span className="at-kicker">WELCOME TO THE NIGHT ATELIER</span>
           <h1>Every moment<br/>has <em>its own sky.</em></h1>
@@ -1144,17 +1146,13 @@ export function ExperiencePage() {
         <div className={`at-welcome-art ${dragging?'is-dragging':''}`}
           onDragOver={event=>{event.preventDefault();setDragging(true)}}
           onDragLeave={()=>setDragging(false)} onDrop={onDrop}>
-          <div className="at-orbit-ring" aria-hidden="true"><i/><i/></div>
-          <div className={`at-sample-frame ${photoUrl?'at-existing-photo':''}`} aria-hidden="true">
-            {photoUrl?<img src={photoUrl} alt=""/>:<>
-              <div className="at-sample-sky"><span>✦</span><span>·</span><span>✧</span><span>·</span></div>
-              <div className="at-sample-landscape"/>
-            </>}
-            <span className="at-sample-signature">{photoUrl?'CURRENT PHOTOGRAPH':'A NIGHT TO REMEMBER'}</span>
+          <CinematicWelcomeArt photoUrl={photoUrl}/>
+          <div className="at-cinematic-art-footer">
+            <span className="at-cinematic-preview-label">{photoUrl?'YOUR PHOTOGRAPH · FRAME PREVIEW':'ILLUSTRATIVE PRODUCT CONCEPT'}</span>
+            <button type="button" className="at-cinematic-drop" disabled={photoDecodeBusy} onClick={()=>upload.current?.click()}>
+              <span aria-hidden="true">＋</span> {dragging?'Drop your photograph here':photo?'Change this photograph':'Drop or choose your image'}
+            </button>
           </div>
-          <button type="button" onClick={()=>upload.current?.click()}>
-            <span>＋</span> {dragging?'Drop your photograph here':photo?'Change this photograph':'Or drop your image here'}
-          </button>
         </div>
       </section>}
 
