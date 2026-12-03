@@ -266,7 +266,10 @@
 .sky-mask-guided-steps button:disabled{opacity:1;cursor:default}
 .sky-mask-guided-header-actions{display:flex;gap:6px;flex-shrink:0}
 .sky-mask-guided-header-actions button,.sky-mask-panel-heading button{padding:6px 10px;background:#193641;color:#d8e6e9;border:1px solid #45616d;border-radius:7px;font-size:12px}
-.sky-mask-guided-instruction{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.sky-mask-guided-instruction{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);align-items:center;gap:12px;min-width:0;text-align:center}
+.sky-mask-guided-instruction>div{grid-column:2;min-width:0;max-width:780px}
+.sky-mask-guided-instruction>.sky-mask-step-count{grid-column:3;justify-self:end}
+@media(max-width:850px){.sky-mask-guided-instruction{grid-template-columns:minmax(0,1fr)}.sky-mask-guided-instruction>div{grid-column:1;justify-self:center}.sky-mask-guided-instruction>.sky-mask-step-count{display:none}}
 .sky-mask-guided-instruction h2{font-size:clamp(18px,2vw,25px);line-height:1.2;margin:0;color:#f1d7aa;font-weight:650}
 .sky-mask-guided-instruction p{font-size:13px;color:#c2d4d7;margin:4px 0 0;line-height:1.4}
 .sky-mask-step-count{color:#9bb5bf;font-size:11px;letter-spacing:.07em;white-space:nowrap}
