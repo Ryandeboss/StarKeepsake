@@ -1,0 +1,123 @@
+/* Phase 6: premium image-first polishing studio. The dock is visually
+ * floating, but stays in the normal grid below the photo. Never cover the
+ * canvas or alter its fitting/coordinates to make room for decorative effects. */
+.sky-mask-guided {
+  --polish-chrome:#101a26;
+  --polish-glass:rgba(21,37,50,.94);
+  --polish-edge:#3c4d5a;
+  --polish-active:#dcc199;
+  --polish-icon-size:19px;
+}
+.sky-mask-guided .studio-tool-icon{display:block;flex:0 0 auto;width:var(--polish-icon-size);height:var(--polish-icon-size)}
+.sky-mask-guided .sky-mask-dialog{background:var(--studio-bg)}
+.sky-mask-guided .sky-mask-guided-header{background:linear-gradient(155deg,#162431,#101a26 75%);border-color:#30414e;padding-block:10px 12px}
+.sky-mask-guided .sky-mask-guided-brand{display:flex;align-items:center;gap:8px;color:var(--studio-gold);font-weight:750}
+.sky-mask-guided .sky-mask-guided-brand .studio-tool-icon{width:23px;height:23px}
+.sky-mask-guided .sky-mask-guided-steps{gap:4px;padding:3px;border:1px solid #354653;border-radius:11px;background:#0c1721}
+.sky-mask-guided .sky-mask-guided-steps button{min-height:32px;padding:5px 9px;border-radius:7px}
+.sky-mask-guided .sky-mask-guided-steps button span{width:23px;height:23px}
+.sky-mask-guided .sky-mask-guided-steps button span .studio-tool-icon{width:13px;height:13px}
+.sky-mask-guided .sky-mask-guided-steps button.is-complete span{border-color:#7ea692;color:#c2dfca}
+.sky-mask-guided .sky-mask-guided-steps button[aria-current=step]{box-shadow:inset 0 0 0 1px #dcc19932}
+.sky-mask-guided .sky-mask-guided-header-actions button,.sky-mask-guided .sky-mask-panel-heading button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px}
+.sky-mask-guided .sky-mask-guided-header-actions button .studio-tool-icon,.sky-mask-guided .sky-mask-panel-heading button .studio-tool-icon{width:16px;height:16px}
+.sky-mask-guided .sky-mask-guided-instruction h2{font-size:clamp(19px,2vw,26px);font-weight:750;letter-spacing:-.035em}
+.sky-mask-guided .sky-mask-guided-instruction p{color:#b8c9d2}
+.sky-mask-guided .sky-mask-guided-workspace{background:#080f19}
+.sky-mask-guided .sky-mask-canvas-topline{padding-inline:4px}
+.sky-mask-guided .sky-mask-canvas-key{padding:5px 8px;background:#111f2b;border:1px solid #283946;border-radius:8px}
+.sky-mask-guided .sky-mask-canvas-key .sky-mask-canvas-legend{font-weight:600}
+.sky-mask-guided .sky-mask-zoom{gap:3px;padding:3px;background:#111f2b;border:1px solid #344653;border-radius:10px}
+.sky-mask-guided .sky-mask-zoom button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 8px;border-color:transparent;background:transparent}
+.sky-mask-guided .sky-mask-zoom button .studio-tool-icon{width:16px;height:16px}
+.sky-mask-guided .sky-mask-zoom button[aria-pressed=true]{background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold)}
+.sky-mask-guided .sky-mask-zoom output{padding-inline:3px;color:var(--studio-muted)}
+.sky-mask-guided .sky-mask-canvas-shell{border-color:#60717e;border-radius:5px;box-shadow:0 12px 32px #0005}
+.sky-mask-guided .sky-mask-canvas-scroll{background:#060d16;border:1px solid #253440;border-radius:12px}
+.sky-mask-guided .sky-mask-brush-hint{background:#142532f2;border-color:#4b5d69;color:#f2dec0}
+
+/* A floating-look dock with its own reserved row. The viewport still receives
+ * the entire remaining height; the controls never sit on top of the photo. */
+.sky-mask-guided .sky-mask-guided-dock{
+  margin:0 clamp(8px,2vw,24px) 8px;padding:8px 12px 10px;
+  background:var(--polish-glass);border:1px solid var(--polish-edge);border-radius:15px;
+  box-shadow:0 8px 28px #0005,inset 0 1px #e6eef50a;gap:7px;min-width:0
+}
+.sky-mask-guided .sky-mask-dock-controls{gap:6px;justify-items:center}
+.sky-mask-guided .sky-mask-dock-tool-row{gap:5px;align-items:center}
+.sky-mask-guided button.sky-mask-dock-tool{
+  display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;padding:8px 12px;border:1px solid #3d5060;border-radius:9px;
+  background:#111f2b;color:#dbe6eb;font-size:13px;font-weight:650
+}
+.sky-mask-guided button.sky-mask-dock-tool span{font-size:inherit;line-height:1.25}
+.sky-mask-guided button.sky-mask-dock-tool[aria-pressed=true]{background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold-light)}
+.sky-mask-guided button.sky-mask-dock-tool:disabled{opacity:.43}
+.sky-mask-guided .sky-mask-dock-size{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;margin-left:5px;
+  background:#0d1924;border:1px solid #30414e;border-radius:9px;min-height:40px
+}
+.sky-mask-guided .sky-mask-slider-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:var(--studio-ivory)}
+.sky-mask-guided .sky-mask-slider-label .studio-tool-icon{width:17px;height:17px;color:var(--studio-gold)}
+.sky-mask-guided .sky-mask-dock-size output,.sky-mask-guided .sky-mask-horizon-tone output{background:#1c2c38;border:1px solid #3e505c;border-radius:5px;padding:3px 5px;min-width:42px;text-align:center;color:var(--studio-ivory);font-variant-numeric:tabular-nums}
+.sky-mask-guided .sky-mask-dock-size input{min-width:0;max-width:140px}
+.sky-mask-guided .sky-mask-view-controls{gap:8px 20px;padding:2px 0}
+.sky-mask-guided .sky-mask-horizon-tone{background:#101e2a;border:1px solid #314452;border-radius:9px;padding:7px 9px;gap:8px;min-width:0}
+.sky-mask-guided .sky-mask-horizon-tone input{min-width:0}
+.sky-mask-guided .sky-mask-dock-bottom{border-top-color:#344552;gap:9px;padding-top:7px}
+.sky-mask-guided :is(.sky-mask-dock-utilities,.sky-mask-dock-navigation) button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;border-color:#3a4b58;background:#101e2a
+}
+.sky-mask-guided :is(.sky-mask-dock-utilities,.sky-mask-dock-navigation) button .studio-tool-icon{width:16px;height:16px}
+.sky-mask-guided .sky-mask-dock-navigation button.sky-mask-primary{
+  background:var(--studio-primary);color:var(--studio-ink);border-color:var(--studio-gold-light);min-height:43px;
+  padding:9px 13px;box-shadow:0 4px 16px #0003
+}
+.sky-mask-guided .sky-mask-dock-status{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0;color:var(--studio-muted)}
+.sky-mask-guided .sky-mask-dock-status>.studio-tool-icon{width:16px;height:16px;color:var(--studio-gold)}
+.sky-mask-guided .sky-mask-dock-status>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0}
+.sky-mask-guided .sky-mask-floating-panel{background:#172735f5;border:1px solid #586b78;border-radius:14px;padding:15px;box-shadow:0 16px 42px #0009}
+@supports(backdrop-filter:blur(12px)){
+  .sky-mask-guided .sky-mask-guided-dock{backdrop-filter:blur(14px)}
+  .sky-mask-guided .sky-mask-floating-panel{background:rgba(21,37,50,.93);backdrop-filter:blur(16px)}
+}
+.sky-mask-guided .sky-mask-panel-heading{padding-bottom:10px;border-bottom:1px solid #3a4d5b;color:var(--studio-ivory)}
+.sky-mask-guided .sky-mask-panel-heading strong{font-size:15px;font-weight:700}
+.sky-mask-guided .sky-mask-preview-switch button[aria-pressed=true]{background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold)}
+@media(max-width:850px){
+  .sky-mask-guided .sky-mask-guided-brand{display:none}
+  .sky-mask-guided .sky-mask-guided-steps button{padding:4px 6px;min-height:29px}
+  .sky-mask-guided .sky-mask-dock-status{flex:1 0 100%;font-size:11px}
+  .sky-mask-guided .sky-mask-dock-status>span{-webkit-line-clamp:1}
+}
+@media(max-width:580px){
+  .sky-mask-guided{--polish-icon-size:17px}
+  .sky-mask-guided .sky-mask-guided-header{padding:7px 9px}
+  .sky-mask-guided .sky-mask-guided-top{gap:6px}
+  .sky-mask-guided .sky-mask-guided-steps{padding:2px;gap:2px}
+  .sky-mask-guided .sky-mask-guided-steps button{padding:3px 4px;gap:3px}
+  .sky-mask-guided .sky-mask-guided-steps button span{width:20px;height:20px}
+  .sky-mask-guided .sky-mask-guided-header-actions{gap:4px}
+  .sky-mask-guided .sky-mask-guided-header-actions button{padding:5px 6px;font-size:11px}
+  .sky-mask-guided .sky-mask-guided-header-actions button[aria-label="Workshop chapters"] .studio-tool-icon{display:none}
+  .sky-mask-guided .sky-mask-guided-instruction h2{font-size:18px}
+  .sky-mask-guided .sky-mask-canvas-key{padding:4px 6px;gap:4px 9px}
+  .sky-mask-guided .sky-mask-guided-dock{margin:0 7px 7px;padding:6px 7px 7px;border-radius:12px;gap:5px}
+  .sky-mask-guided button.sky-mask-dock-tool{min-height:37px;padding:5px 8px;font-size:12px;gap:5px}
+  .sky-mask-guided .sky-mask-dock-size{padding:4px 8px;margin-left:0;min-height:34px}
+  .sky-mask-guided .sky-mask-dock-size input{max-width:120px}
+  .sky-mask-guided .sky-mask-dock-utilities button{min-height:31px;padding:5px 7px;font-size:11px}
+  .sky-mask-guided .sky-mask-dock-navigation button{min-height:38px}
+  .sky-mask-guided .sky-mask-dock-navigation button.sky-mask-primary{min-height:40px}
+  .sky-mask-guided .sky-mask-horizon-tone{padding:5px 6px;grid-template-columns:minmax(115px,1fr) minmax(0,1fr) 43px;gap:5px}
+  .sky-mask-guided .sky-mask-slider-label{font-size:11px;gap:4px}
+  .sky-mask-guided .sky-mask-horizon-tone .studio-tool-icon{display:none}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .sky-mask-guided .sky-mask-guided-header{padding:4px 8px}
+  .sky-mask-guided .sky-mask-guided-instruction h2{font-size:16px}
+  .sky-mask-guided .sky-mask-guided-dock{margin:0 7px 4px;padding:3px 7px;gap:4px}
+  .sky-mask-guided button.sky-mask-dock-tool{min-height:30px;padding:4px 7px;font-size:11px}
+  .sky-mask-guided .sky-mask-dock-size{min-height:30px;padding:3px 7px}
+  .sky-mask-guided .sky-mask-dock-navigation button.sky-mask-primary{min-height:32px;padding:5px 9px}
+}

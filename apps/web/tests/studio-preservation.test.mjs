@@ -722,3 +722,19 @@ test('customer microinteractions follow actual selection and busy state without 
   assert.doesNotMatch(css,/\.skw-artwork|\.sky-mask-canvas-scroll|\.production-dashboard|:root\s*\{/)
   assert.match(horizonPolish,/title=\{editProtection\?'Paint over subjects to keep them bright'/)
 })
+
+test('premium photo studio uses consistent decorative vector icons and a reserved dock',()=>{
+  const icons=file('../src/components/StudioToolIcon.tsx')
+  const css=file('../src/pages/PremiumPolishStudio.css')
+  assert.match(studio,/import '\.\/PremiumPolishStudio\.css'/)
+  assert.match(horizonPolish,/StudioToolIcon name=\{editProtection\?'shield':'brush'\}/)
+  for(const name of ['eraser','wand','lasso','undo','redo','hand','fit','horizon','reflection']){
+    assert.match(horizonPolish,new RegExp('StudioToolIcon name="'+name+'"'))
+  }
+  assert.match(icons,/aria-hidden="true" focusable="false"/)
+  assert.match(css,/\.sky-mask-guided \.sky-mask-guided-dock\{[\s\S]*?margin:/)
+  assert.match(css,/@supports\(backdrop-filter:blur\(12px\)\)/)
+  assert.match(css,/\.sky-mask-guided button\.sky-mask-dock-tool\[aria-pressed=true\]/)
+  assert.doesNotMatch(css,/\.sky-mask-guided \.sky-mask-guided-dock\s*\{[^}]*position:\s*(?:absolute|fixed)/)
+  assert.doesNotMatch(css,/\.sky-mask-guided \.sky-mask-canvas-scroll\s*\{[^}]*\b(?:height|width|flex|padding)\s*:/)
+})

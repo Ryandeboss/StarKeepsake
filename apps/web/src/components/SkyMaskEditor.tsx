@@ -16,6 +16,7 @@ import type { SkyAlphaMask } from '../skyWorkshopMath'
 import { smartRectangleCleanup } from '../skyWorkshopMask'
 import type { ChapterIndex } from '../workshopNavigation'
 import './SkyMaskEditor.css'
+import { StudioToolIcon } from './StudioToolIcon'
 import { PolishOptions } from './PolishOptions'
 import type { RelightStyle } from '../relighting'
 
@@ -747,17 +748,17 @@ export function SkyMaskEditor({
       }}>
       <header className="sky-mask-guided-header">
         <div className="sky-mask-guided-top">
-          <span className="sky-mask-guided-brand">PHOTO STUDIO</span>
+          <span className="sky-mask-guided-brand"><StudioToolIcon name="aperture"/> PHOTO STUDIO</span>
           <nav className="sky-mask-guided-steps" aria-label="Photo polishing steps">
             {PHASES.map((step,index)=><button key={step.id} type="button" aria-current={step.id===polishPhase?'step':undefined}
               className={index<phaseIndex?'is-complete':''} disabled={busy||index>phaseIndex}
               onClick={()=>changePolishPhase(step.id)} aria-label={'Step '+(index+1)+': '+step.label}>
-              <span>{index<phaseIndex?'✓':index+1}</span><b>{step.label}</b>
+              <span>{index<phaseIndex?<StudioToolIcon name="check"/>:index+1}</span><b>{step.label}</b>
             </button>)}
           </nav>
           <div className="sky-mask-guided-header-actions">
-            {onChapterNavigate&&<button type="button" aria-label="Workshop chapters" aria-expanded={showChapters} onClick={()=>{setShowChapters(v=>!v);setShowAdvanced(false);setShowRelight(false)}}>Chapters</button>}
-            <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor">✕</button>
+            {onChapterNavigate&&<button type="button" aria-label="Workshop chapters" aria-expanded={showChapters} onClick={()=>{setShowChapters(v=>!v);setShowAdvanced(false);setShowRelight(false)}}><StudioToolIcon name="chapters"/> Chapters</button>}
+            <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor"><StudioToolIcon name="close"/></button>
           </div>
         </div>
         <div className="sky-mask-guided-instruction">
@@ -774,11 +775,11 @@ export function SkyMaskEditor({
             </>:<span className="sky-mask-canvas-legend"><i className={preview==='protection'?'is-green':'is-night'}/>{preview==='protection'?'Green = protected':preview==='night'?'Night preview':'Transparent sky'}</span>}
           </div>
           <div className="sky-mask-zoom" role="group" aria-label="Photo zoom">
-            <button type="button" aria-label="Pan photo" title="Pan photo" aria-pressed={tool==='pan'} className={tool==='pan'?'active':''} disabled={busy} onClick={()=>chooseTool('pan')}>✥ Pan</button>
-            <button type="button" aria-label="Zoom out" disabled={zoom<=.5||busy} onClick={()=>zoomBy(1/1.25)}>−</button>
-            <button type="button" title="Fit the entire photo" onClick={()=>setView({zoom:1,anchor:null})}>Fit</button>
+            <button type="button" aria-label="Pan photo" title="Pan photo" aria-pressed={tool==='pan'} className={tool==='pan'?'active':''} disabled={busy} onClick={()=>chooseTool('pan')}><StudioToolIcon name="hand"/> Pan</button>
+            <button type="button" aria-label="Zoom out" disabled={zoom<=.5||busy} onClick={()=>zoomBy(1/1.25)}><StudioToolIcon name="minus"/></button>
+            <button type="button" title="Fit the entire photo" onClick={()=>setView({zoom:1,anchor:null})}><StudioToolIcon name="fit"/> Fit</button>
             <output aria-live="polite">{Math.round(zoom*100)}%</output>
-            <button type="button" aria-label="Zoom in" disabled={zoom>=4||busy} onClick={()=>zoomBy(1.25)}>+</button>
+            <button type="button" aria-label="Zoom in" disabled={zoom>=4||busy} onClick={()=>zoomBy(1.25)}><StudioToolIcon name="plus"/></button>
           </div>
         </div>
         <div ref={viewport} className="sky-mask-canvas-scroll">
@@ -820,17 +821,17 @@ export function SkyMaskEditor({
         {showPolishGuide&&polishPhase==='rough'&&<div className="sky-mask-brush-hint" aria-hidden="true"><span>◉</span> Click and drag on the photo to paint.</div>}
         {error&&<p className="sky-mask-guided-error" role="alert">{error}</p>}
         {showChapters&&onChapterNavigate&&<div className="sky-mask-floating-panel sky-mask-chapter-panel">
-          <div className="sky-mask-panel-heading"><strong>Workshop chapters</strong><button type="button" aria-label="Close chapters" onClick={()=>setShowChapters(false)}>✕</button></div>
+          <div className="sky-mask-panel-heading"><strong>Workshop chapters</strong><button type="button" aria-label="Close chapters" onClick={()=>setShowChapters(false)}><StudioToolIcon name="close"/></button></div>
           <nav className="sky-mask-chapters" aria-label="Jump to another workshop chapter">
             {(['Photograph','Horizon','Moment','Your sky','Keepsake'] as const).map((label,index)=><button type="button" key={label} aria-label={'Chapter '+(index+1)+': '+label} aria-current={index===1?'step':undefined} onClick={()=>{setShowChapters(false);onChapterNavigate(index as ChapterIndex)}}><span>{index+1}</span>{label}</button>)}
           </nav>
         </div>}
         {showRelight&&<div className="sky-mask-floating-panel sky-mask-ai-panel" role="region" aria-label="Optional AI relighting">
-          <div className="sky-mask-panel-heading"><strong>Optional AI night relighting</strong><button type="button" aria-label="Close AI relighting" onClick={()=>setShowRelight(false)}>✕</button></div>
+          <div className="sky-mask-panel-heading"><strong>Optional AI night relighting</strong><button type="button" aria-label="Close AI relighting" onClick={()=>setShowRelight(false)}><StudioToolIcon name="close"/></button></div>
           <PolishOptions file={file} relightingStyle={relightingStyle} initialExpanded={true} onUseResult={onUseRelit} onRestoreOriginal={onRestoreOriginal}/>
         </div>}
         {showAdvanced&&<div className="sky-mask-floating-panel sky-mask-advanced-panel" role="region" aria-label="Advanced editing options">
-          <div className="sky-mask-panel-heading"><strong>Advanced options</strong><button type="button" aria-label="Close advanced options" onClick={()=>setShowAdvanced(false)}>✕</button></div>
+          <div className="sky-mask-panel-heading"><strong>Advanced options</strong><button type="button" aria-label="Close advanced options" onClick={()=>setShowAdvanced(false)}><StudioToolIcon name="close"/></button></div>
           {polishPhase==='refine'&&<div className="sky-mask-advanced-settings">
             <label>Color tolerance <strong>{tolerance}</strong><input type="range" min="0" max="100" value={tolerance} onChange={event=>setTolerance(Number(event.target.value))}/></label>
             <label><input type="checkbox" checked={contiguous} onChange={event=>setContiguous(event.target.checked)}/> Connected pixels only</label>
@@ -849,13 +850,13 @@ export function SkyMaskEditor({
       <footer className="sky-mask-guided-dock">
         <div className="sky-mask-dock-controls" onPointerDown={onDismissPolishGuide}>
           {marking&&<div className="sky-mask-dock-tool-row" role="group" aria-label="Editing tools">
-            {polishPhase==='rough'&&loaded?.hasDetectedSky&&<button type="button" className="sky-mask-dock-tool" title="Restore the automatically detected sky selection" disabled={busy} onClick={selectAutomaticSky}><span aria-hidden="true">✦</span>Auto sky</button>}
-            {editProtection&&<button type="button" className="sky-mask-dock-tool" title="Find people and animals to protect from darkening" disabled={busy} onClick={()=>void detectSubjects()} aria-label="AI detect people & animals"><span aria-hidden="true">✦</span>{aiBusy?'Detecting…':'Find people'}</button>}
-            <button type="button" className="sky-mask-dock-tool" title={editProtection?'Paint over subjects to keep them bright':'Paint to add missing sky'} aria-pressed={tool==='brush'&&!erasing} disabled={busy} onClick={()=>chooseTool('brush',defaultPaint)}><span aria-hidden="true">●</span>{editProtection?'Protect brush':'Brush'}</button>
-            <button type="button" className="sky-mask-dock-tool" title={editProtection?'Remove protection from an area':'Erase blue from parts of the photograph you want to keep'} aria-pressed={tool==='brush'&&erasing} disabled={busy} onClick={()=>chooseTool('brush',erasePaint)}><span aria-hidden="true">◩</span>Erase</button>
-            {polishPhase==='refine'&&<button type="button" className="sky-mask-dock-tool" title="Click a patch of sky or drag a box around it" aria-pressed={tool==='smart'} disabled={busy} onClick={()=>chooseTool('smart',operation)}><span aria-hidden="true">✧</span>Click sky</button>}
-            {polishPhase!=='rough'&&<button type="button" className="sky-mask-dock-tool" title="Draw an outline around the area you want to change" aria-pressed={tool==='polygon'} disabled={busy} onClick={()=>chooseTool('polygon',operation)}><span aria-hidden="true">⬡</span>Outline</button>}
-            {tool==='brush'&&<label className="sky-mask-dock-size" htmlFor="sky-brush-size">Brush size <input id="sky-brush-size" type="range" min="3" max={maxBrush} value={brushSize} disabled={busy} onChange={event=>setBrushSize(Number(event.target.value))}/><output>{brushSize}px</output></label>}
+            {polishPhase==='rough'&&loaded?.hasDetectedSky&&<button type="button" className="sky-mask-dock-tool" title="Restore the automatically detected sky selection" disabled={busy} onClick={selectAutomaticSky}><StudioToolIcon name="sparkles"/> <span>Auto sky</span></button>}
+            {editProtection&&<button type="button" className="sky-mask-dock-tool" title="Find people and animals to protect from darkening" disabled={busy} onClick={()=>void detectSubjects()} aria-label="AI detect people & animals"><StudioToolIcon name="person"/> <span>{aiBusy?'Detecting…':'Find people'}</span></button>}
+            <button type="button" className="sky-mask-dock-tool" title={editProtection?'Paint over subjects to keep them bright':'Paint to add missing sky'} aria-pressed={tool==='brush'&&!erasing} disabled={busy} onClick={()=>chooseTool('brush',defaultPaint)}><StudioToolIcon name={editProtection?'shield':'brush'}/> <span>{editProtection?'Protect brush':'Brush'}</span></button>
+            <button type="button" className="sky-mask-dock-tool" title={editProtection?'Remove protection from an area':'Erase blue from parts of the photograph you want to keep'} aria-pressed={tool==='brush'&&erasing} disabled={busy} onClick={()=>chooseTool('brush',erasePaint)}><StudioToolIcon name="eraser"/> <span>Erase</span></button>
+            {polishPhase==='refine'&&<button type="button" className="sky-mask-dock-tool" title="Click a patch of sky or drag a box around it" aria-pressed={tool==='smart'} disabled={busy} onClick={()=>chooseTool('smart',operation)}><StudioToolIcon name="wand"/> <span>Click sky</span></button>}
+            {polishPhase!=='rough'&&<button type="button" className="sky-mask-dock-tool" title="Draw an outline around the area you want to change" aria-pressed={tool==='polygon'} disabled={busy} onClick={()=>chooseTool('polygon',operation)}><StudioToolIcon name="lasso"/> <span>Outline</span></button>}
+            {tool==='brush'&&<label className="sky-mask-dock-size" htmlFor="sky-brush-size"><span className="sky-mask-slider-label"><StudioToolIcon name="size"/> Brush size</span><input id="sky-brush-size" type="range" min="3" max={maxBrush} value={brushSize} disabled={busy} onChange={event=>setBrushSize(Number(event.target.value))}/><output>{brushSize}px</output></label>}
           </div>}
           {marking&&(tool==='smart'||tool==='polygon')&&<div className="sky-mask-dock-selection">
             <span>{tool==='smart'?'Tap a patch or drag a box.':traceReady?'Outline ready. Apply your selection.':'Drag around an area to outline it.'}</span>
@@ -865,7 +866,7 @@ export function SkyMaskEditor({
           </div>}
           {editProtection&&protectCenter&&<small>Previous center protection is active until you paint, detect or clear it.</small>}
         {polishPhase==='light'&&<div className="sky-mask-view-controls">
-          <label className="sky-mask-horizon-tone">Horizon darkness
+          <label className="sky-mask-horizon-tone"><span className="sky-mask-slider-label"><StudioToolIcon name="horizon"/> Horizon darkness</span>
             <input type="range" min="0" max="100" value={darkness} disabled={!loaded||saving||aiBusy}
               onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
               onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
@@ -875,7 +876,7 @@ export function SkyMaskEditor({
             <output>{darkness}%</output>
           </label>
           <div className="sky-mask-reflection-controls">
-            <label className="sky-mask-horizon-tone">Reflection darkness
+            <label className="sky-mask-horizon-tone"><span className="sky-mask-slider-label"><StudioToolIcon name="reflection"/> Reflection darkness</span>
               <input type="range" min="0" max="100" value={reflection} disabled={!loaded||saving||aiBusy}
                 onPointerDown={()=>{darknessGesture.current=true;darknessRecorded.current=false;setPreview('night')}}
                 onPointerUp={()=>{darknessGesture.current=false;darknessRecorded.current=false}}
@@ -892,16 +893,16 @@ export function SkyMaskEditor({
         </div>
         <div className="sky-mask-dock-bottom">
           <div className="sky-mask-dock-utilities" role="group" aria-label="History and options">
-            <button type="button" disabled={!undoCount||busy} title="Undo (Ctrl/Cmd+Z)" onClick={undo}>↶ Undo</button>
-            <button type="button" disabled={!redoCount||busy} title="Redo (Ctrl/Cmd+Shift+Z)" onClick={redo}>↷ Redo</button>
-            <button type="button" aria-expanded={showAdvanced} disabled={busy} onClick={()=>{setShowAdvanced(v=>!v);setShowRelight(false);setShowChapters(false)}}>⋯ More</button>
-            {polishPhase==='rough'&&<button type="button" aria-expanded={showRelight} disabled={saving||aiBusy} onClick={()=>{setShowRelight(v=>!v);setShowAdvanced(false);setShowChapters(false)}}>✦ AI lighting</button>}
+            <button type="button" disabled={!undoCount||busy} title="Undo (Ctrl/Cmd+Z)" onClick={undo}><StudioToolIcon name="undo"/> Undo</button>
+            <button type="button" disabled={!redoCount||busy} title="Redo (Ctrl/Cmd+Shift+Z)" onClick={redo}><StudioToolIcon name="redo"/> Redo</button>
+            <button type="button" aria-expanded={showAdvanced} disabled={busy} onClick={()=>{setShowAdvanced(v=>!v);setShowRelight(false);setShowChapters(false)}}><StudioToolIcon name="more"/> More</button>
+            {polishPhase==='rough'&&<button type="button" aria-expanded={showRelight} disabled={saving||aiBusy} onClick={()=>{setShowRelight(v=>!v);setShowAdvanced(false);setShowChapters(false)}}><StudioToolIcon name="sparkles"/> AI lighting</button>}
           </div>
-          <p className="sky-mask-dock-status" role="status">{message}</p>
+          <p className="sky-mask-dock-status" role="status"><StudioToolIcon name="info"/> <span>{message}</span></p>
           <div className="sky-mask-dock-navigation">
-            {phaseIndex>0&&<button type="button" disabled={busy} onClick={()=>changePolishPhase(PHASES[phaseIndex-1].id)}>← Back</button>}
+            {phaseIndex>0&&<button type="button" disabled={busy} onClick={()=>changePolishPhase(PHASES[phaseIndex-1].id)}><StudioToolIcon name="back"/> Back</button>}
             {polishPhase==='protect'&&<button type="button" disabled={busy} onClick={()=>changePolishPhase('light')}>Skip</button>}
-            <button type="button" className="sky-mask-primary" disabled={busy} onClick={nextPhase}>{saving?'Preparing…':phase.next+' →'}</button>
+            <button type="button" className="sky-mask-primary" disabled={busy} onClick={nextPhase}>{saving?'Preparing…':phase.next} <StudioToolIcon name={polishPhase==='light'?'check':'next'}/></button>
           </div>
         </div>
       </footer>

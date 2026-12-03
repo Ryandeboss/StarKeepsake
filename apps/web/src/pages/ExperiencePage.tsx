@@ -46,6 +46,7 @@ import './CinematicWelcome.css'
 import { useChapterMotion } from '../components/useChapterMotion'
 import './ChapterMotion.css'
 import './StudioInteractions.css'
+import './PremiumPolishStudio.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
