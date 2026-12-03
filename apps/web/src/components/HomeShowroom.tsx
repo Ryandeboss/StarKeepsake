@@ -85,7 +85,7 @@ export function HomeShowroom({room,imageAspect,lightsOn,children}:Props){
     className={`hsh-room ${closer?'hsh-room--closer':''} ${lightsOn?'hsh-room--night':''}`}
     style={{aspectRatio:`${scene.width}/${scene.height}`}}
     role="group" aria-label={`Your custom StarKeepsake shown in the ${scene.label.toLowerCase()} photo mockup`}>
-    <div className="hsh-world">
+    <div className={`hsh-world${plateReady?' hsh-world--ready':''}`}>
       {plateReady && <div className="hsh-projected-art"
         style={{transform:matrix,visibility:matrix==='none'?'hidden':'visible'}}>
         <div className="hsh-opening-matte">
@@ -99,8 +99,11 @@ export function HomeShowroom({room,imageAspect,lightsOn,children}:Props){
       {plateReady&&<img className="hsh-host-photo" src={loaded.url}
         alt="" draggable={false}/>}
       {!plateReady&&<div className="hsh-loading" role="status">
-        {failed?'This scene could not load. Try another frame photograph.':
-          'Preparing your photographic frame…'}
+        <div className="hsh-loading-copy">
+          {!failed&&<span className="hsh-loading-orbit" aria-hidden="true">✧</span>}
+          <span>{failed?'This scene could not load. Try another frame photograph.':
+            'Preparing your photographic frame…'}</span>
+        </div>
       </div>}
       <div className="hsh-photo-grade" aria-hidden="true"/>
     </div>

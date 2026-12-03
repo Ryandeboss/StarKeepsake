@@ -47,6 +47,7 @@ import { useChapterMotion } from '../components/useChapterMotion'
 import './ChapterMotion.css'
 import './StudioInteractions.css'
 import './PremiumPolishStudio.css'
+import './CinematicShowroom.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -1502,6 +1503,16 @@ export function ExperiencePage() {
         </div>
         <div className="at-home-layout">
           <div className="at-home-left">
+            <div className="at-showroom-feature" data-room-mode={roomMode} data-illumination={lightsOn?'on':'off'}>
+              <div className="at-showroom-feature-header">
+                <div><span className="at-kicker">YOUR FINISHED DESIGN</span>
+                  <strong>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak (legacy)'}</strong></div>
+                <button type="button" className="at-showroom-light-toggle" aria-pressed={lightsOn}
+                  onClick={()=>setLightsOn(value=>!value)}>
+                  <span className="at-showroom-light-dot" aria-hidden="true"/>
+                  {lightsOn?'Lights on':'Lights off'}
+                </button>
+              </div>
             <PersonalRoomPreview mode={roomMode} room={room} lightsOn={lightsOn}
               imageAspect={placement==='above'
                 ? skyAboveArtworkAspect(dimensions?dimensions.width/dimensions.height:1,skyPercent)
@@ -1519,6 +1530,11 @@ export function ExperiencePage() {
                 onPerspectiveInteract={()=>{}}
                 onHeading={()=>{}} onPitch={()=>{}}/>
             </PersonalRoomPreview>
+              <div className="at-showroom-feature-caption">
+                <span>{roomMode==='sample'?'Photographic room study':roomMode==='own'?'Personal room preview':'Dimensional frame preview'}</span>
+                <span>Illustrative · 11 × 14 in design</span>
+              </div>
+            </div>
             {physicalView&&<div className="at-physical-count-total">
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 <strong>✦ {displayedPhysicalLedCount} physical LED stars</strong>

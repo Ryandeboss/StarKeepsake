@@ -1,0 +1,143 @@
+/* Phase 7 — cinematic Chapter 05. Only the primary preview is enhanced;
+ * the star selection map, print geometry and order logic are not changed. */
+.at-home-stage .at-showroom-feature{
+  min-width:0;display:grid;gap:0;overflow:hidden;border:1px solid #495764;
+  border-radius:21px;background:linear-gradient(155deg,#172431,#0b1420 75%);
+  box-shadow:0 22px 65px #0006,inset 0 1px #fff1;
+}
+.at-home-stage .at-showroom-feature-header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:16px clamp(13px,2vw,22px);border-bottom:1px solid #42505b88;
+}
+.at-home-stage .at-showroom-feature-header>div{display:grid;gap:5px;min-width:0}
+.at-home-stage .at-showroom-feature-header .at-kicker{margin:0;font-size:10px;letter-spacing:.14em}
+.at-home-stage .at-showroom-feature-header strong{
+  font:600 clamp(21px,2.6vw,30px)/1.1 var(--studio-display);color:var(--studio-ivory);
+}
+.at-home-stage .at-showroom-light-toggle{
+  display:inline-flex;align-items:center;gap:9px;min-height:42px;flex-shrink:0;
+  padding:9px 13px;border-radius:99px;border:1px solid #61717c;
+  background:#101e2a;color:var(--studio-muted);font:650 12px var(--studio-sans);
+  cursor:pointer;transition:background .35s,border-color .35s,color .35s;
+}
+.at-home-stage .at-showroom-light-toggle[aria-pressed=true]{
+  background:#dcc19918;color:var(--studio-gold-light);border-color:#bfa279;
+}
+.at-home-stage .at-showroom-light-toggle:focus-visible{outline:2px solid var(--studio-gold-light);outline-offset:3px}
+.at-home-stage .at-showroom-light-dot{width:9px;height:9px;border-radius:50%;background:#687987;transition:background .45s,box-shadow .45s}
+.at-home-stage .at-showroom-light-toggle[aria-pressed=true] .at-showroom-light-dot{
+  background:#f9dfad;box-shadow:0 0 0 4px #dcc19922,0 0 13px #f9dfada8;
+}
+.at-home-stage .at-showroom-feature-caption{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:12px 18px;color:var(--studio-muted);font:500 12px/1.45 var(--studio-sans);
+  border-top:1px solid #42505b88;
+}
+.at-home-stage .at-showroom-feature-caption>span:last-child{color:var(--studio-subtle)}
+.at-home-stage .at-showroom-feature .at-personal-room{gap:0}
+.at-home-stage .at-showroom-feature .at-personal-room-controls{margin:12px 12px 0}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake{width:100%;padding:0;max-width:none}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-workshop{
+  border:0;border-radius:0;box-shadow:none;background:#0b1420;
+  animation:at-product-entrance .72s cubic-bezier(.19,.75,.24,1) both;
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-topline{display:none}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-footline{
+  padding:10px 16px;color:var(--studio-muted);font:600 10px/1.5 var(--studio-sans);
+  letter-spacing:.045em;border-color:#42505b66;
+}
+/* Ambient gradients are outside the artwork. No reprojecting, scaling or
+ * filtering the catalog stars or the customer photograph. */
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame-rail{
+  position:relative;isolation:isolate;min-height:clamp(320px,48vw,530px);
+  padding:clamp(20px,5vw,54px);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 35%,#39424d 0%,#1b2836 45%,#0b1420 85%);
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame-rail::before{
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 43%,#c5a47c35,transparent 60%),
+    radial-gradient(ellipse at 50% 87%,#a98a5630,transparent 53%);
+  opacity:0;transition:opacity .85s ease;
+}
+.at-home-stage .at-showroom-feature[data-illumination=on] .at-standalone-keepsake .skw-frame-rail::before{opacity:1}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame{
+  transition:transform .3s cubic-bezier(.18,.74,.22,1),box-shadow .55s,border-color .45s,background-color .45s;
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-finish-walnut .skw-frame{
+  background:repeating-linear-gradient(170deg,#69472f,#8b6241 7px,#67452e 13px);
+  border-color:#956b48 #503322 #35261e #795237;
+  box-shadow:0 0 0 1px #d1a778,5px 9px 0 #3e2a1f,11px 17px 0 #241b17,19px 28px 38px #000a;
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-finish-ebony .skw-frame,
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-finish-ebony .skw-frame{
+  background:#25272a;border-color:#4c4e50 #24262a #16181a #35383a;
+  box-shadow:0 0 0 1px #6a6b6d,5px 9px 0 #252628,11px 17px 0 #141517,19px 28px 38px #000a;
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-finish-oak .skw-frame,
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-finish-oak .skw-frame{
+  background:#b69770;border-color:#e1c6a0 #94734d #775b3d #c9ac81;
+  box-shadow:0 0 0 1px #e1c6a0,5px 9px 0 #806547,11px 17px 0 #5c4734,19px 28px 38px #000a;
+}
+.at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame::after{transition:opacity .7s}
+.at-home-stage .at-showroom-feature[data-illumination=on] .at-standalone-keepsake .skw-frame::after{opacity:.6}
+/* A plate and its projected insert reveal as one registered composite.
+ * The existing closer zoom uses transform; the entrance uses opacity only. */
+.at-home-stage .at-showroom-feature .hsh-room{border:0;border-radius:0;box-shadow:none}
+.at-home-stage .at-showroom-feature .hsh-world--ready{animation:at-scene-ready .65s ease-out both}
+.at-home-stage .at-showroom-feature .hsh-host-photo{transition:filter .75s ease}
+.at-home-stage .at-showroom-feature .hsh-photo-grade{transition:opacity .75s ease}
+.at-home-stage .at-showroom-feature .hsh-loading-copy{display:grid;justify-items:center;gap:12px}
+.at-home-stage .at-showroom-feature .hsh-loading-orbit{
+  display:grid;place-items:center;width:42px;height:42px;border-radius:50%;
+  color:var(--studio-gold-light);border:1px dashed #c8ad84;font-size:24px;
+  animation:at-showroom-orbit 2.4s linear infinite;
+}
+.at-home-stage .at-showroom-feature :is(.hsh-scene-id,.hsh-control-actions button,.hsh-light-state,.hsh-production-note,.hsh-mat-hint){
+  font-family:var(--studio-sans);letter-spacing:.015em;border-radius:9px;
+}
+.at-home-stage .at-showroom-feature .hsh-control-actions button{min-height:36px;font-size:11px}
+.at-home-stage .at-showroom-feature .hsh-control-actions button[aria-pressed=true]{border-color:#dcc199b0;color:#f3dfbc}
+.at-home-stage .at-showroom-feature .hsh-production-note{font-size:9px}
+.at-home-stage .at-showroom-feature .hsh-light-state{font-size:10px}
+/* Own-room placement stays static and clickable. Only render the actual
+ * small framed design, not the entire standalone inspection chrome. */
+.at-home-stage .at-showroom-feature .at-personal-room-scene{border-radius:0}
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-workshop{border:0;border-radius:0;background:none;box-shadow:none}
+.at-home-stage .at-showroom-feature .at-personal-room-frame :is(.skw-topline,.skw-footline,.skw-star-detail){display:none}
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-frame-rail{padding:0;min-height:0;background:none;perspective:none}
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-frame{
+  width:100%!important;max-height:none;margin:0;border-width:4px;padding:3px;
+  transform:none;box-shadow:3px 5px 12px #0008;
+}
+.at-home-stage .at-showroom-feature .at-personal-room-frame .skw-frame::after{inset:3px}
+/* Calm, legible configurator cards. All actions retain their existing state
+ * and handlers; checkout success is still driven by the real saved receipt. */
+.at-home-stage .at-home-layout{gap:clamp(18px,2.6vw,34px)}
+.at-home-stage .at-home-spec .at-home-choice-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.at-home-stage .at-home-spec .at-room-modes>button:last-child{grid-column:1/-1;min-height:40px}
+.at-home-stage .at-home-spec .at-home-wood-swatch{height:67px}
+.at-home-stage .at-home-spec .at-swatch-ebony{background:linear-gradient(155deg,#4e4e50,#252729 55%,#191b1e)}
+.at-home-stage .at-home-spec .at-home-wood-options button{transition:border-color .3s,box-shadow .3s,transform .2s}
+.at-home-stage .at-home-right .at-customer-order{border-color:#8e785a;background:radial-gradient(ellipse at 95% 0%,#b6976420,transparent 52%),var(--studio-panel)}
+.at-home-stage .at-customer-order .at-primary{min-height:58px;text-align:center;line-height:1.4}
+.at-home-stage .at-customer-order .at-etsy-handoff-number{color:var(--studio-gold-light);font-weight:700}
+.at-home-stage .at-customer-order .at-etsy-checkout{min-height:48px}
+@keyframes at-product-entrance{from{opacity:.25}to{opacity:1}}
+@keyframes at-scene-ready{from{opacity:.2}to{opacity:1}}
+@keyframes at-showroom-orbit{to{transform:rotate(360deg)}}
+@media(max-width:650px){
+ .at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame-rail{min-height:280px;padding:25px 18px}
+ .at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame{border-width:8px;padding:8px}
+ .at-home-stage .at-showroom-feature-caption{padding:10px 12px;font-size:11px}
+ .at-home-stage .at-showroom-feature .hsh-scene-id{font-size:9px}
+ .at-home-stage .at-showroom-feature .hsh-control-actions button{font-size:10px;min-height:30px}
+ .at-home-stage .at-showroom-feature .hsh-production-note{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .at-home-stage .at-showroom-feature :is(.skw-workshop,.hsh-world--ready,.hsh-loading-orbit){animation:none}
+ .at-home-stage .at-showroom-feature :is(.skw-frame,.hsh-host-photo,.hsh-photo-grade,.at-showroom-light-toggle,.at-showroom-light-dot),
+ .at-home-stage .at-showroom-feature .skw-frame::after,
+ .at-home-stage .at-showroom-feature .skw-frame-rail::before{transition:none}
+ .at-home-stage .at-showroom-feature .at-standalone-keepsake .skw-frame{transform:none}
+ .at-home-stage .at-home-spec .at-home-wood-options button{transition:none}
+}
