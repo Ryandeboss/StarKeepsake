@@ -43,6 +43,8 @@ import './ExperiencePage.css'
 import './StudioDesignSystem.css'
 import { CinematicWelcomeArt } from '../components/CinematicWelcomeArt'
 import './CinematicWelcome.css'
+import { useChapterMotion } from '../components/useChapterMotion'
+import './ChapterMotion.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -248,6 +250,9 @@ export function ExperiencePage() {
   const lookupVersion=useRef(0)
   const detectionOnDecode=useRef(true)
   const [draftReady,setDraftReady]=useState(()=>Boolean(parseDesignLink(window.location.hash)))
+  const atIndex=stage==='welcome'||stage==='detecting'?0:stage==='choice'||stage==='refine'?1:
+    stage==='moment'||stage==='calculating'?2:stage==='home'?4:3
+  const {mainRef,capturePhotoTransition}=useChapterMotion(stage,atIndex,photoUrl,draftReady)
   // Physical-light choices depend on the FINAL perspective and visible photo.
   // Recompute on camera/crop changes; retain the unchanged digital astronomy.
   const physicalView=useMemo(()=>design.astronomy&&dimensions
@@ -585,7 +590,7 @@ export function ExperiencePage() {
     setStage('welcome')
     setPhotoDecodeBusy(false)
     setChapterNotice('Choose a new photograph. Your current image stays here if you cancel the picker.')
-    window.scrollTo({top:0,behavior:'smooth'})
+    window.scrollTo({top:0,behavior:'auto'})
     upload.current?.click()
   }
 
@@ -681,6 +686,7 @@ export function ExperiencePage() {
     setOpenRelight(false)
     setError('')
     setChapterNotice(null)
+    if(placement==='above')capturePhotoTransition('moment')
     setStage(placement==='within'?'refine':'moment')
   }
   // Do not use acceptPhoto: that resets the moment and astronomy.
@@ -787,8 +793,9 @@ export function ExperiencePage() {
     }
     setChapterNotice(destination.notice)
     setError('')
+    capturePhotoTransition(destination.stage)
     setStage(destination.stage)
-    window.scrollTo({top:0,behavior:'smooth'})
+    if(destination.stage===stage)window.scrollTo({top:0,behavior:'auto'})
   }
 
   async function findPlace(){
@@ -857,8 +864,6 @@ export function ExperiencePage() {
     }
   }
 
-  const atIndex=stage==='welcome'||stage==='detecting'?0:stage==='choice'||stage==='refine'?1:
-    stage==='moment'||stage==='calculating'?2:stage==='home'?4:3
   const chosenName=selected?.displayName||'Your special place'
   const frameQuote=frameQuoteFor(frameQuotes,finish)
   const orderPreferences:OrderPreferences={
@@ -1090,6 +1095,9 @@ export function ExperiencePage() {
         <span className="at-logo-mark" aria-hidden="true"><img src="/navbar-compass.svg?v=1" alt="" /></span><span>STAR<span>KEEPSAKE</span><small>THE NIGHT ATELIER</small></span>
       </button>
       <nav className="at-steps" aria-label="Jump between the five workshop chapters">
+        <div className="at-chapter-progress" aria-hidden="true">
+          <span className="at-chapter-progress-fill" style={{width:`${(atIndex+1)/STEPS.length*100}%`}}/>
+        </div>
         {STEPS.map((item,index)=><button type="button" key={item.key}
           className={index===atIndex?'is-current':index<atIndex?'is-done':''}
           aria-current={index===atIndex?'step':undefined}
@@ -1100,7 +1108,7 @@ export function ExperiencePage() {
         </button>)}
       </nav>
     </header>
-    <main className="at-main">
+    <main className="at-main" ref={mainRef} data-workshop-stage={stage}>
       {draftNotice&&<div className="at-local-draft-info" role="status">
         <span>✓ {draftNotice}</span>
         <button type="button" onClick={()=>setDraftNotice('')} aria-label="Dismiss local draft notice">×</button>
@@ -1183,7 +1191,7 @@ export function ExperiencePage() {
                 :detected&&detected.skyPercent>=3?'AI HORIZON FOUND'
                 :savedDesign&&!detected?'SAVED COMPOSITION'
                 :'NO CLEAR SKY DETECTED'}</span></div>
-            <div className="at-detection-image">
+            <div className="at-detection-image" data-chapter-photo="memory">
               {photoUrl&&<img src={showMask&&overlayUrl?overlayUrl:photoUrl}
                 alt={showMask&&overlayUrl?'Cyan overlay shows the sky the AI found in your photograph':'Your original photograph'}/>}
               {detected&&detected.skyPercent>=3&&showMask&&<div className="at-mask-key"><i/> Blue marks the sky we found</div>}
@@ -1249,11 +1257,11 @@ export function ExperiencePage() {
           <p>A birthday, a first hello, or a day you’ll always keep. We’ll travel back to the actual sky above that place and moment.</p>
         </div>
         <div className="at-moment-layout">
-          <div className="at-moment-photo">
+          <div className="at-moment-photo" data-chapter-photo="memory">
             {photoUrl&&<img src={placement==='within'&&cutoutUrl?cutoutUrl:photoUrl}
               alt="Your selected memory, ready for the night sky"/>}
             <span>✦ YOUR MEMORY IS READY</span>
-            <button type="button" onClick={()=>setStage('choice')}>↶ Change sky placement</button>
+            <button type="button" onClick={()=>{capturePhotoTransition('choice');setStage('choice')}}>↶ Change sky placement</button>
           </div>
           <form className="at-moment-form" onSubmit={event=>{event.preventDefault();void revealNight()}}>
             <span className="at-kicker">LET’S FIND YOUR NIGHT</span>
@@ -1451,11 +1459,11 @@ export function ExperiencePage() {
                     setRoom('portrait')
                   }
                   setRoomMode('none');setStage('home')
-                  window.scrollTo({top:0,behavior:'smooth'})
+                  window.scrollTo({top:0,behavior:'auto'})
                 }}>
                 Continue to purchase <span>↗</span>
               </button>
-              <button type="button" className="at-outline" onClick={()=>{setRoomMode('own');setStage('home');window.scrollTo({top:0,behavior:'smooth'})}}>
+              <button type="button" className="at-outline" onClick={()=>{setRoomMode('own');setStage('home');window.scrollTo({top:0,behavior:'auto'})}}>
                 See my keepsake in a room (optional)
               </button>
             </div>
@@ -1701,7 +1709,7 @@ export function ExperiencePage() {
                   finish when ordering on Etsy. Room scenes are illustrative.</small>
               </fieldset>
               <button type="button" className="at-home-back"
-                onClick={()=>{setStage('preview');window.scrollTo({top:0,behavior:'smooth'})}}>
+                onClick={()=>{setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
                 ← Adjust my sky and perspective
               </button>
             </div>

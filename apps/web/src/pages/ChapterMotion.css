@@ -1,0 +1,42 @@
+/* Phase 3 — customer chapter motion. No stage timing, geometry, or business
+ * logic is controlled by this stylesheet. The photo editor portal is excluded. */
+.at-shell .at-header .at-steps{position:relative;padding-bottom:9px}
+.at-chapter-progress{position:absolute;left:5px;right:5px;bottom:0;height:2px;border-radius:4px;background:#334653;pointer-events:none;overflow:hidden}
+.at-chapter-progress-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8b765a,var(--studio-gold-light));box-shadow:0 0 9px #dcc19970;transition:width .42s cubic-bezier(.2,.75,.25,1)}
+.at-shell .at-header .at-steps>button{transition:background-color .22s,color .22s,transform .22s}
+.at-shell .at-header .at-steps>button span{transition:background-color .24s,border-color .24s,color .24s,box-shadow .24s}
+.at-shell .at-header .at-steps>button.is-current span{box-shadow:0 0 0 3px #dcc19916,0 0 14px #dcc19925}
+.at-shell .at-header .at-steps>button.is-current{position:relative}
+.at-shell .at-main{--chapter-offset:12px}
+.at-shell .at-main[data-chapter-direction=backward]{--chapter-offset:-10px}
+/* Replace the old whole-section transform (which also moved canvases and
+ * interactive controls). Animate copy separately and gently fade panels. */
+.at-shell .at-main>.at-appear{animation:none}
+.at-shell .at-main>.at-appear>.at-stage-intro,
+.at-shell .at-main>.at-appear>.at-observatory-heading,
+.at-shell .at-main>.at-appear>.at-home-heading{animation:chapter-copy-reveal .38s cubic-bezier(.2,.75,.25,1) both}
+.at-shell .at-main>.at-appear>.at-stage-intro>p,
+.at-shell .at-main>.at-appear>.at-home-heading>p,
+.at-shell .at-main>.at-appear>.at-observatory-heading>div:first-child>p{animation:chapter-description-reveal .38s ease-out both}
+.at-shell .at-main>.at-appear>:is(.at-choice-layout,.at-moment-layout,.at-preview-grid,.at-home-layout){animation:chapter-panel-reveal .32s ease-out both}
+.at-shell .at-main>.at-quiet-stage>.at-loader{animation:chapter-copy-reveal .32s cubic-bezier(.2,.75,.25,1) both}
+.at-shell .at-main>.at-quiet-stage>.at-loading-change{animation:chapter-panel-reveal .25s ease-out both}
+.at-shell .at-main h1[tabindex="-1"]:focus{outline:none}
+@keyframes chapter-copy-reveal{from{opacity:.25;transform:translateY(var(--chapter-offset))}to{opacity:1;transform:none}}
+@keyframes chapter-description-reveal{from{opacity:.4}to{opacity:1}}
+@keyframes chapter-panel-reveal{from{opacity:.62}to{opacity:1}}
+/* No moving panels over the working sky or masking canvas. A pointer event
+ * can always reach the real controls; there is no outgoing overlay. */
+@media(max-width:680px){.at-shell .at-header .at-steps{padding-bottom:7px}.at-chapter-progress{left:2px;right:2px}}
+@media(prefers-reduced-motion:reduce){
+  .at-shell .at-header .at-steps>button,.at-shell .at-header .at-steps>button span,.at-chapter-progress-fill{transition:none}
+  .at-shell .at-header .at-steps>button:hover{transform:none}
+  .at-shell .at-main>.at-appear>.at-stage-intro,
+  .at-shell .at-main>.at-appear>.at-observatory-heading,
+  .at-shell .at-main>.at-appear>.at-home-heading,
+  .at-shell .at-main>.at-appear>.at-stage-intro>p,
+  .at-shell .at-main>.at-appear>.at-home-heading>p,
+  .at-shell .at-main>.at-appear>.at-observatory-heading>div:first-child>p,
+  .at-shell .at-main>.at-appear>:is(.at-choice-layout,.at-moment-layout,.at-preview-grid,.at-home-layout),
+  .at-shell .at-main>.at-quiet-stage>.at-loader,.at-shell .at-main>.at-quiet-stage>.at-loading-change{animation:none}
+}
