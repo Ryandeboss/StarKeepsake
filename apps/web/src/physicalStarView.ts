@@ -5,6 +5,7 @@
 import type {DesignSpec} from './designSpec'
 import type {AbovePhotoFitMode} from './frameSkyBalance'
 import {skyAboveArtworkAspect} from './frameSkyBalance'
+import {proportionalPhotoRect,sourcePointInPhoto} from './frameComposition'
 import {projectObserverStar} from './skyImmersiveData'
 import {observerPointInPanel} from './skyWorkshopMath'
 import {maskWorkingDimensions} from './skyMaskMath'
@@ -16,13 +17,14 @@ export type PhysicalViewOptions={
   layout:'above'|'within';skyHeight:number;imageAspect:number;
   maskAlpha:Uint8ClampedArray|null;
   maskDimensions:{width:number;height:number}|null;
-  photoFit:AbovePhotoFitMode;
+  photoFit:AbovePhotoFitMode;frameAspect?:number;
 }
 export function makePhysicalView(design:DesignSpec,view:PhysicalViewOptions){
   const {widthMm,heightMm}=design.physicalArtwork
   const skyFraction=view.layout==='within'?1:view.skyHeight/100
-  const frameAspect=view.layout==='above'?
-    skyAboveArtworkAspect(view.imageAspect,view.skyHeight):view.imageAspect
+  const frameAspect=view.frameAspect??(view.layout==='above'?
+    skyAboveArtworkAspect(view.imageAspect,view.skyHeight):view.imageAspect)
+  const photoRect=proportionalPhotoRect(view.imageAspect,frameAspect,view.photoFit)
   const previewAspect=view.layout==='within'?frameAspect:frameAspect/skyFraction
   const actualPrintAspect=widthMm/(heightMm*skyFraction)
   let maskWidth=0,maskHeight=0
@@ -40,10 +42,14 @@ export function makePhysicalView(design:DesignSpec,view:PhysicalViewOptions){
     if(!point.inFront)continue
     const screen=observerPointInPanel(point.x,point.y,previewAspect)
     if(!screen.inside)continue
-    if(view.layout==='within'&&maskWidth&&maskHeight&&view.maskAlpha){
-      const x=Math.max(0,Math.min(maskWidth-1,Math.floor(screen.x*maskWidth)))
-      const y=Math.max(0,Math.min(maskHeight-1,Math.floor(screen.y*maskHeight)))
-      if(view.maskAlpha[y*maskWidth+x]>=110)continue
+    if(view.layout==='within'){
+      const source=view.frameAspect?sourcePointInPhoto(screen.x,screen.y,photoRect):screen
+      if(!source)continue
+      if(maskWidth&&maskHeight&&view.maskAlpha){
+        const x=Math.max(0,Math.min(maskWidth-1,Math.floor(source.x*maskWidth)))
+        const y=Math.max(0,Math.min(maskHeight-1,Math.floor(source.y*maskHeight)))
+        if(view.maskAlpha[y*maskWidth+x]>=110)continue
+      }
     }
     visibleDigitalCount++
     const print=observerPointInPanel(point.x,point.y,actualPrintAspect)

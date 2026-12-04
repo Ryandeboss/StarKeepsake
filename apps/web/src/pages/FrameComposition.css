@@ -1,0 +1,18 @@
+.at-shell .at-frame-catalog-summary{display:grid;gap:9px;padding:16px;margin:16px 0;border:1px solid var(--studio-line-control);border-radius:14px;background:var(--studio-surface-low)}
+.at-shell .at-frame-catalog-summary>.at-kicker{margin:0}
+.at-shell .at-frame-catalog-summary>strong{font:600 30px/1.1 var(--studio-display);color:var(--studio-gold-light)}
+.at-shell .at-frame-catalog-summary small,.at-shell .at-frame-fit-note{font:500 13px/1.6 var(--studio-sans);color:var(--studio-muted);margin:0}
+.at-shell .at-frame-catalog-summary .at-fit-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.at-shell .at-frame-catalog-summary .at-fit-list button{min-height:44px}
+.at-shell .at-home-stage .at-home-spec .at-room-modes>button:last-child{grid-column:auto}
+.at-shell .at-showroom-feature[data-room-mode=none] .hsh-room{background:#101b25}
+.at-shell .at-showroom-feature[data-room-mode=flat] .skw-frame-rail{background:#101b25}
+.at-shell .at-showroom-feature[data-room-mode=flat] .skw-frame{transform:none;transition:none}
+.at-shell .skw-artwork{background:#071723}
+.at-shell .skw-showroom .skw-star-name{display:none}
+
+/* Printed stars remain visible even with lights off. Only the selected LEDs
+ * gain the animated halo. This changes appearance, never positions. */
+.at-shell .skw-showroom .skw-catalog-stars{opacity:1}
+.at-shell .skw-showroom [data-printed-only=true] .skw-printed-star{opacity:.65;animation:none}
+.at-shell .skw-showroom [data-printed-only=true] .skw-printed-star path{display:none}

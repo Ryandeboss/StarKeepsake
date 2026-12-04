@@ -37,6 +37,8 @@ async function json<T>(url:string,key:string,post?:unknown):Promise<T>{
   return await response.json() as T
 }
 function linkFor(part:SimplePart,materials:MaterialSnapshot|null){
+  // Only a frozen variant-specific SKU is an exact match. Generic frame
+  // references remain research candidates and must not be sold as verified.
   return resolveSupplierLink(supplierSkuFor(part.key,part.skuHint),supplierCandidateFor(part.key),materials?.parts)
 }
 const count=(quantity:number|null,unit:string)=>quantity===null?'Measure':
@@ -180,6 +182,7 @@ export function SimpleStudioModule({module,adminKey,designId,simulated,
     </div>}
     {error&&<div className="simple-error" role="alert">{error}</div>}
     {loaded&&module==='parts'&&<>
+      {frozen?.plan.product&&<p className="simple-frame-summary"><strong>Frame: </strong>{Number((frozen.plan.product.trimWidthMm/25.4).toFixed(2))} × {Number((frozen.plan.product.trimHeightMm/25.4).toFixed(2))} in · {frozen.plan.product.frameVariant?.label??frozen.plan.product.frameFinish}</p>}
       <div className="simple-progress">
         <strong>{checkedParts} of {relevant.length} ready</strong>
         <progress value={checkedParts} max={relevant.length||1}/>
@@ -212,7 +215,7 @@ export function SimpleStudioModule({module,adminKey,designId,simulated,
               </div>
             </details>:linkFor(part,materials)?<a target="_blank" rel="noopener noreferrer"
               title="Research candidate: verify price, stock and compatibility"
-              href={linkFor(part,materials)!}>Supplier ↗</a>:
+              href={linkFor(part,materials)!}>{part.key==='frame'?'Verify supplier':'Supplier'} ↗</a>:
               <span className="simple-missing-link">Selection pending</span>}
           {part.key!=='print_pickup'&&supplierCandidateFor(part.key)&&
             <details className="simple-part-notes"><summary>Details</summary>

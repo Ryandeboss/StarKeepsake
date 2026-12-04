@@ -23,7 +23,9 @@ import { isSampleLocation,resolveSampleMoment,SAMPLE_LOCATIONS } from '../sample
 import { createTrialPhoto,TRIAL_DATE,TRIAL_TIME } from '../trialOrderFixture'
 import { suggestedObserverHeading } from '../skyImmersiveData'
 import { wrapWorkshopHeading, clampWorkshopPitch } from '../skyWorkshopMath'
-import { skyAboveArtworkAspect } from '../frameSkyBalance'
+import { frameForTrim, frameSizeLabel, recommendFrame, naturalCompositionAspect, isSellableFrame } from '../frameCatalog'
+import { safePhotoFit } from '../frameComposition'
+import './FrameComposition.css'
 import { makePhysicalView } from '../physicalStarView'
 import { maskWorkingDimensions, clampHorizonDarkness } from '../skyMaskMath'
 import { physicalToggleError } from '../physicalStarSelection'
@@ -178,7 +180,7 @@ export function ExperiencePage() {
     return ()=>window.clearTimeout(timer)
   },[starRevealPlaying,starRevealId,stage])
   const [assisted,setAssisted]=useState(false)
-  const [roomMode,setRoomMode]=useState<'none'|'own'|'sample'>('none')
+  const [roomMode,setRoomMode]=useState<'none'|'own'|'sample'|'flat'>('none')
   const [openRelight,setOpenRelight]=useState(false)
   const physicalInspector=new URLSearchParams(window.location.search).get('physicalInspector')==='1'
   const trialPhotoMode=new URLSearchParams(window.location.search).get('trial')==='1'
@@ -268,11 +270,12 @@ export function ExperiencePage() {
   const {mainRef,capturePhotoTransition}=useChapterMotion(stage,atIndex,photoUrl,draftReady)
   // Physical-light choices depend on the FINAL perspective and visible photo.
   // Recompute on camera/crop changes; retain the unchanged digital astronomy.
+  const frameAspect=design.physicalArtwork.widthMm/design.physicalArtwork.heightMm
   const physicalView=useMemo(()=>design.astronomy&&dimensions
     ?makePhysicalView(design,{heading,pitch,fov,layout:placement,
       skyHeight:skyPercent,imageAspect:dimensions.width/dimensions.height,
-      maskAlpha:savedAlpha,maskDimensions:dimensions,photoFit})
-    :null,[design,heading,pitch,fov,placement,skyPercent,dimensions,savedAlpha,photoFit])
+      maskAlpha:savedAlpha,maskDimensions:dimensions,photoFit,frameAspect})
+    :null,[design,heading,pitch,fov,placement,skyPercent,dimensions,savedAlpha,photoFit,frameAspect])
   const activeDesign=useMemo<DesignSpec>(()=>{
     if(!physicalView||!dimensions)return design
     return {...design,physicalStars:physicalView.physicalStars,
@@ -394,7 +397,7 @@ export function ExperiencePage() {
         setPitch(p.pitch)
         setFov(p.fov)
         setSkyPercent(p.skyHeight)
-        setPhotoFit(p.photoFit)
+        setPhotoFit(safePhotoFit(p.photoFit))
         setSkyTone(p.tone)
         setAtmosphericGlow(p.glow)
         setFinish(p.finish)
@@ -469,7 +472,7 @@ export function ExperiencePage() {
         setDate(draft.date);setTime(draft.time);setUnknownTime(draft.unknownTime)
         setQuery(draft.query);setSelected(draft.selected);setOffline(draft.offline)
         setHeading(draft.heading);setPitch(draft.pitch);setFov(draft.fov)
-        setSkyPercent(draft.skyPercent);setPhotoFit(draft.photoFit)
+        setSkyPercent(draft.skyPercent);setPhotoFit(safePhotoFit(draft.photoFit))
         setAtmosphericGlow(draft.atmosphericGlow);setSkyTone(draft.skyTone)
         setLightsOn(draft.lightsOn);setFinish(draft.finish);setRoom(draft.room)
         setInscription(draft.inscription)
@@ -631,6 +634,7 @@ export function ExperiencePage() {
     setDimensions(null)
     setDetected(null)
     setPlacement('above') // No positive sky detection yet: safer initial composition.
+    setPhotoFit('fit')
     setCopied(null)
     if(copiedTimeout.current!==null)window.clearTimeout(copiedTimeout.current)
     setError('')
@@ -878,6 +882,11 @@ export function ExperiencePage() {
 
   const chosenName=selected?.displayName||'Your special place'
   const frameQuote=frameQuoteFor(frameQuotes,finish)
+  const frameVariant=frameForTrim(design.physicalArtwork.widthMm,design.physicalArtwork.heightMm,finish)
+  const frameLabel=frameSizeLabel(Number((design.physicalArtwork.widthMm/25.4).toFixed(2)),Number((design.physicalArtwork.heightMm/25.4).toFixed(2)))
+  const recommendedFrame=dimensions?recommendFrame(naturalCompositionAspect(dimensions.width/dimensions.height,placement,skyPercent),finish):null
+  const frameMatchesRecommendation=frameVariant?.id===recommendedFrame?.id&&Boolean(recommendedFrame)
+  const studioRoom=WOOD_OPTIONS.find(choice=>choice.id===finish)?.scene??'studio-walnut'
   const orderPreferences:OrderPreferences={
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
@@ -956,6 +965,9 @@ export function ExperiencePage() {
   async function buildOrderPacket():Promise<SavedDesignReceipt|null>{
     if(currentOrder)return savedDesign?.receipt??null
     if(!photo)return null
+    if(!isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)){
+      setOrderError('This frame size or finish is not available for Etsy ordering. Choose an available frame first.');return null
+    }
     if(!activeDesign.physicalStars?.length){
       setOrderError('Choose a view with at least one physical star light before preparing your Etsy order.')
       return null
@@ -1396,7 +1408,7 @@ export function ExperiencePage() {
               stars={design.stars}
               physicalStarIds={physicalStarIds} photoUrl={photoUrl} cutoutUrl={cutoutUrl}
               layout={placement}
-              imageAspect={dimensions?dimensions.width/dimensions.height:1}
+              imageAspect={dimensions?dimensions.width/dimensions.height:1} frameAspect={frameAspect}
               heading={heading} pitch={pitch} fov={fov} skyHeight={skyPercent}
               photoFit={photoFit} glow={atmosphericGlow} tone={skyTone}
               maskAlpha={savedAlpha} maskDimensions={dimensions}
@@ -1413,18 +1425,19 @@ export function ExperiencePage() {
                 <small>The illuminated stars are selected in Chapter 05.</small></div>
             </div>
             <div className="at-observatory-quick-controls" onPointerDownCapture={stopStarReveal} onKeyDownCapture={stopStarReveal}>
-              {placement==='above'&&<details className="at-observatory-disclosure">
+              <details className="at-observatory-disclosure" open>
                 <summary><span>Photo framing</span>
-                  <small>{skyPercent}% sky · Fit and crop</small></summary>
+                  <small>{frameLabel} · Fit and crop</small></summary>
                 <div className="at-balance-box">
-                  <label>Sky portion <strong>{skyPercent}%</strong>
+                  <p className="at-frame-fit-note">This is the actual print shape. Fit keeps the whole photo with dark margins; Fill crops without stretching.</p>
+                  {placement==='above'&&<label>Sky portion <strong>{skyPercent}%</strong>
                     <input type="range" min="20" max="70" value={skyPercent}
-                      onChange={e=>setSkyPercent(Number(e.target.value))}/></label>
+                      onChange={e=>setSkyPercent(Number(e.target.value))}/></label>}
                   <div className="at-fit-list">{photoFits.map(item=><button
                     key={item.id} type="button" aria-pressed={photoFit===item.id} className={photoFit===item.id?'is-selected':''}
                     onClick={()=>setPhotoFit(item.id)}>{item.label}</button>)}</div>
                 </div>
-              </details>}
+              </details>
               <details className="at-observatory-disclosure">
                 <summary><span>Light & atmosphere</span>
                   <small>{skyTone==='natural'?'Natural darkness':skyTone==='indigo'?
@@ -1514,16 +1527,14 @@ export function ExperiencePage() {
                   {lightsOn?'Lights on':'Lights off'}
                 </button>
               </div>
-            <PersonalRoomPreview mode={roomMode} room={room} lightsOn={lightsOn}
-              imageAspect={placement==='above'
-                ? skyAboveArtworkAspect(dimensions?dimensions.width/dimensions.height:1,skyPercent)
-                :dimensions?dimensions.width/dimensions.height:1}>
+            <PersonalRoomPreview mode={roomMode} room={room} studioRoom={studioRoom} lightsOn={lightsOn}
+              imageAspect={frameAspect}>
               <SkyWorkshopPreview
                 showroom={true} lightsOn={lightsOn} finish={finish}
-                stars={!physicalInspector||physicalOnly?(activeDesign.physicalStars??[]):design.stars}
+                stars={physicalInspector&&physicalOnly?(activeDesign.physicalStars??[]):design.stars}
               physicalStarIds={physicalStarIds} photoUrl={photoUrl} cutoutUrl={cutoutUrl}
                 layout={placement}
-                imageAspect={dimensions?dimensions.width/dimensions.height:1}
+                imageAspect={dimensions?dimensions.width/dimensions.height:1} frameAspect={frameAspect}
                 heading={heading} pitch={pitch} fov={fov} skyHeight={skyPercent}
                 photoFit={photoFit} glow={atmosphericGlow} tone={skyTone}
                 maskAlpha={savedAlpha} maskDimensions={dimensions}
@@ -1532,8 +1543,8 @@ export function ExperiencePage() {
                 onHeading={()=>{}} onPitch={()=>{}}/>
             </PersonalRoomPreview>
               <div className="at-showroom-feature-caption">
-                <span>{roomMode==='sample'?'Photographic room study':roomMode==='own'?'Personal room preview':'Dimensional frame preview'}</span>
-                <span>Illustrative · 11 × 14 in design</span>
+                <span>{roomMode==='sample'?'Photographic room study':roomMode==='own'?'Personal room preview':roomMode==='flat'?'Flat frame proof':'Photographic studio study'}</span>
+                <span>Illustrative · {frameLabel} artwork</span>
               </div>
             </div>
             {physicalView&&<div className="at-physical-count-total">
@@ -1612,7 +1623,7 @@ export function ExperiencePage() {
                     stars={design.stars} physicalStarIds={physicalStarIds}
                     photoUrl={photoUrl} cutoutUrl={cutoutUrl}
                     layout={placement}
-                    imageAspect={dimensions?dimensions.width/dimensions.height:1}
+                    imageAspect={dimensions?dimensions.width/dimensions.height:1} frameAspect={frameAspect}
                     heading={heading} pitch={pitch} fov={fov} skyHeight={skyPercent}
                     photoFit={photoFit} glow={atmosphericGlow} tone={skyTone}
                     maskAlpha={savedAlpha} maskDimensions={dimensions}
@@ -1709,18 +1720,28 @@ export function ExperiencePage() {
                 </button>
               </div>
             </div>
-            <p className="at-home-render-note">{roomMode==='own'?'Your room photo stays in this browser. Placement and size are illustrative, not measured AR.':roomMode==='sample'?'Sample rooms are illustrative photographic mockups, not exact-scale product photos.':'Your framed design is an illustrative preview.'} Final materials and lighting require physical proof.</p>
+            <p className="at-home-render-note">{roomMode==='own'?'Your room photo stays in this browser. Placement and size are illustrative, not measured AR.':roomMode==='sample'?'Sample rooms are illustrative photographic mockups, not exact-scale product photos.':'Studio mockups use illustrative photographic frame assets. The flat proof shows your exact artwork proportions.'} Final materials and lighting require physical proof.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">
               <span className="at-kicker">MADE FROM YOUR MOMENT</span>
               <h2>Your night, <em>framed.</em></h2>
+              <div className="at-frame-catalog-summary">
+                <span className="at-kicker">RECOMMENDED FRAME SIZE</span>
+                <strong>{frameLabel}</strong>
+                <small>{frameMatchesRecommendation?'Best available size for this composition.':'Review this legacy frame before ordering.'} {frameVariant?.label??''}</small>
+                <small>Exact trim and finish are recorded with your order. More sizes are not yet available.</small>
+                <div className="at-fit-list">{photoFits.map(item=><button key={item.id} type="button" aria-pressed={photoFit===item.id}
+                  disabled={orderBusy||saveBusy} className={photoFit===item.id?'is-selected':''} onClick={()=>setPhotoFit(item.id)}>{item.label}</button>)}</div>
+                <small>Changing fit updates the visible stars and LED selection. Review before saving.</small>
+              </div>
               <fieldset className="at-home-choice at-home-room">
                 <legend><span>OPTIONAL</span> Choose your room</legend>
                 <div className="at-home-choice-list at-room-modes">
                   <button type="button" aria-pressed={roomMode==='own'} onClick={()=>setRoomMode('own')}>See it in your room</button>
                   <button type="button" aria-pressed={roomMode==='sample'} onClick={()=>setRoomMode('sample')}>Sample rooms</button>
-                  <button type="button" aria-pressed={roomMode==='none'} onClick={()=>setRoomMode('none')}>Skip room preview</button>
+                  <button type="button" aria-pressed={roomMode==='none'} onClick={()=>setRoomMode('none')}>Studio photograph</button>
+                  <button type="button" aria-pressed={roomMode==='flat'} onClick={()=>setRoomMode('flat')}>Flat frame proof</button>
                 </div>
                 {roomMode==='sample'&&<div className="at-home-choice-list">{ROOM_OPTIONS.map(choice=>
                   <button type="button" key={choice.id} aria-pressed={room===choice.id}
@@ -1821,7 +1842,7 @@ export function ExperiencePage() {
                     <small>On Etsy, paste the code into the box labeled
                       {' '}<b>“StarKeepsake Design ID”</b>, select the matching
                       {' '}<b>{finish==='walnut'?'Two-tone walnut':'Matte black'}</b>
-                      {' '}frame finish, then check out. You don't need to upload
+                      {' '}frame finish · {frameLabel}, then check out. You don't need to upload
                       your photo again.</small>
                     {etsyCheckoutReady&&selectedEtsyListing
                       ?<a className="at-etsy-checkout" href={selectedEtsyListing.url}

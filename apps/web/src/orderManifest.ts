@@ -30,6 +30,7 @@ export type OrderManifest={
     photoQuality?:PhotoQualityReport;
     candidatePlan?:{version:string;physicalCount:number;
       geometryValidated:boolean;productionStatus:string;holds:string[]};
+    frameVariant?:import('./frameCatalog').FrameVariant|null;
     selectedPhysicalStars:number|null;
     physicalMax:number|null;physicalSelectionVersion:string|null;
     status:'PROOF_REQUIRED';warning:string}

@@ -1,4 +1,6 @@
 import {supplierSkuFor} from './supplierCandidates.ts'
+import {frameForTrim,frameSizeLabel} from './frameCatalog.ts'
+import type {FrameVariant} from './frameCatalog'
 /**
  * Per-saved-design physical production planning, NOT an approved shopping cart.
  * Never derive N from available driver channels or the digital star count.
@@ -27,7 +29,7 @@ export type MakerPlan={
   version:typeof MAKER_PLAN_VERSION;designId:string;schemaVersion:string;
   status:'HOLD_FOR_MANUFACTURING_APPROVAL';
   product:{trimWidthMm:number;trimHeightMm:number;orientation:string;frameFinish:string;
-    skyLayout:string;inscription:string};
+    skyLayout:string;inscription:string;frameVariant?:FrameVariant|null};
   astronomy:DesignSpec['moment'];catalog:DesignSpec['astronomy'];
   physicalCount:number;configuredMax:number|null;manualSelection:boolean;
   driverCount:number;connectorGroupCount:number;
@@ -70,6 +72,8 @@ export function buildManufacturingJobPlan(design:DesignSpec,prefs:OrderPreferenc
   const w=design.physicalArtwork?.widthMm,h=design.physicalArtwork?.heightMm
   if(!finite(w)||!finite(h)||w<50||h<50||w>1000||h>1000)
     throw Error('Saved design has invalid manufacturing dimensions.')
+  const variant=frameForTrim(w,h,prefs.finish)
+  const sizeLabel=frameSizeLabel(Number((w/25.4).toFixed(2)),Number((h/25.4).toFixed(2)))
   const original=design.physicalStars??[]
   const n=original.length
   const max=design.physicalSelection?.maxPhysicalStars??null
@@ -133,8 +137,8 @@ export function buildManufacturingJobPlan(design:DesignSpec,prefs:OrderPreferenc
     notes:string,required=true)=>parts.push({
       group,key,name,quantity,unit,rule,skuHint:supplierSkuFor(key,skuHint),review,notes,required
     })
-  add('buy','frame','Deep shadow-box frame — '+prefs.finish,1,'frame','one per order',null,
-    'SOURCE_AND_VERIFY','Match the Etsy purchased finish and actual rabbet, depth, glazing and hanger.')
+  add('buy','frame','Deep shadow-box frame — '+sizeLabel+' — '+(variant?.label??prefs.finish)+(variant?' ('+variant.id+')':''),1,'frame','one per order',variant?.supplierSku??null,
+    'SOURCE_AND_VERIFY','Match the Etsy purchased size and finish, actual rabbet, depth, glazing and hanger. '+(variant?.supplierSku?'Verify saved supplier SKU.':'Supplier SKU is unverified; research link is not an exact product.'))
   add('buy','professional_print','Professional luster/satin print (exact customer artwork)',1,'print',
     'one print per frame',null,'SOURCE_AND_VERIFY',
     'Send only a lab-accepted exact, ⅛-in or ¼-in bleed file after print-quality review.')
@@ -227,7 +231,7 @@ export function buildManufacturingJobPlan(design:DesignSpec,prefs:OrderPreferenc
     schemaVersion:design.schemaVersion,status:'HOLD_FOR_MANUFACTURING_APPROVAL',
     product:{trimWidthMm:w,trimHeightMm:h,
       orientation:w<h?'portrait':w>h?'landscape':'square',
-      frameFinish:prefs.finish,skyLayout:prefs.layout,inscription:prefs.inscription},
+      frameFinish:prefs.finish,skyLayout:prefs.layout,inscription:prefs.inscription,frameVariant:variant},
     astronomy:design.moment,catalog:design.astronomy,
     physicalCount:n,configuredMax:max,
     manualSelection:design.physicalStarOverrides?.mode==='manual',

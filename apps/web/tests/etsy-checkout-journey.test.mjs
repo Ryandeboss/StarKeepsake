@@ -5,9 +5,11 @@ import {etsyListingForFinish,canContinueToEtsy,trustedEtsyListing,isSavedDesignI
   from '../src/etsyCheckout.ts'
 import {materialsForProductionJob} from '../src/orderFulfillment.ts'
 import {makeOrderManifest} from '../src/orderManifest.ts'
+import {FRAME_VARIANTS,recommendFrame,frameForTrim,isSellableFrame} from '../src/frameCatalog.ts'
+import {proportionalPhotoRect,sourcePointInPhoto,photoClipInsets} from '../src/frameComposition.ts'
 
 const GOOD='SK-0123456789ABCDEF'
-const design={moment:{date:'2026-06-16',time:'21:00',location:{displayName:'Joliet'}}}
+const design={physicalArtwork:{widthMm:279.4,heightMm:355.6},moment:{date:'2026-06-16',time:'21:00',location:{displayName:'Joliet'}}}
 const prefs={layout:'above',heading:180,pitch:18,fov:105,skyHeight:35,
   photoFit:'fit',tone:'natural',glow:true,finish:'walnut',inscription:''}
 const manifest=makeOrderManifest(GOOD,design,prefs,
@@ -49,6 +51,7 @@ test('checkout never activates before a valid server saved SK design and matchin
     designSaved:saved,savedDesignId:ref,manifest:pkt,listing:choice
   })
   assert.equal(check(true,GOOD,manifest),true)
+  assert.equal(check(true,GOOD,{...manifest,design:{...manifest.design,physicalArtwork:{widthMm:406.4,heightMm:508}}}),false)
   assert.equal(check(false,GOOD,manifest),false)
   assert.equal(check(true,'SK-1234567890AB',manifest),false)
   assert.equal(check(true,GOOD,manifest,etsyListingForFinish('ebony',both)),false)
@@ -111,4 +114,35 @@ test('buyer handoff uses Design ID only; PNG and uploads are not required',()=>{
   assert.doesNotMatch(checkout,/Download design card|PNG|upload this/)
   assert.match(maker,/photo-quality-report\.json/)
   assert.match(source,/currentOrder\.manifest\.reference/)
+})
+
+test('frame catalog only recommends enabled variants and retains known size/finish identity',()=>{
+  for(const aspect of [.5,11/14,1,2]){
+    assert.equal(recommendFrame(aspect,'walnut')?.id,'SK-FR-11X14-WALNUT')
+    assert.equal(recommendFrame(aspect,'ebony')?.id,'SK-FR-11X14-EBONY')
+  }
+  assert.equal(recommendFrame(.8,'oak'),null)
+  assert.equal(frameForTrim(279.4,355.6,'ebony')?.depthIn,3.5)
+  assert.equal(isSellableFrame(203.2,254,'walnut'),false)
+  assert.equal(FRAME_VARIANTS.filter(v=>v.enabled).length,2)
+  const hypothetical=FRAME_VARIANTS.map(v=>({...v,enabled:v.finish==='walnut'}))
+  assert.equal(recommendFrame(.75,'walnut',hypothetical)?.id,'SK-FR-12X16-WALNUT')
+})
+test('proportional trim mapping preserves image ratio and excludes bars from woven stars',()=>{
+  const target=11/14
+  for(const source of [.5,1,16/9])for(const fit of ['fit','center-crop','top-crop','bottom-crop','stretch']){
+    const rect=proportionalPhotoRect(source,target,fit)
+    assert.ok(Math.abs(rect.width*target/rect.height-source)<1e-9)
+    assert.ok(sourcePointInPhoto(.5,.5,rect))
+    const insets=photoClipInsets(rect)
+    if(fit==='fit'){
+      assert.ok(rect.width<=1&&rect.height<=1)
+      if(rect.y>0)assert.equal(sourcePointInPhoto(.5,0,rect),null)
+      if(rect.x>0)assert.equal(sourcePointInPhoto(0,.5,rect),null)
+    }else{
+      assert.ok(rect.width>=1&&rect.height>=1)
+      assert.ok(insets.every(n=>n<1e-9))
+    }
+  }
+  assert.deepEqual(proportionalPhotoRect(2,target,'stretch'),proportionalPhotoRect(2,target,'center-crop'))
 })

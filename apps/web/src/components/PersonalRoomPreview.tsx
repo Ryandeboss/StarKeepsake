@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { HomeShowroom } from './HomeShowroom'
 import type { RoomScene } from './HomeShowroomOptions'
 
-export function PersonalRoomPreview({mode,room,imageAspect,lightsOn,children}:{mode:'none'|'own'|'sample';room:RoomScene;imageAspect:number;lightsOn:boolean;children:ReactNode}){
+export function PersonalRoomPreview({mode,room,studioRoom,imageAspect,lightsOn,children}:{mode:'none'|'own'|'sample'|'flat';room:RoomScene;studioRoom:RoomScene;imageAspect:number;lightsOn:boolean;children:ReactNode}){
   const [photo,setPhoto]=useState<File|null>(null)
   const [url,setUrl]=useState('')
   const [error,setError]=useState('')
@@ -16,7 +16,7 @@ export function PersonalRoomPreview({mode,room,imageAspect,lightsOn,children}:{m
     queueMicrotask(()=>{if(active)setUrl(next)})
     return ()=>{active=false;URL.revokeObjectURL(next)}
   },[photo])
-  if(mode==='sample')return <HomeShowroom room={room} imageAspect={imageAspect} lightsOn={lightsOn}>{children}</HomeShowroom>
+  if(mode==='none'||mode==='sample')return <HomeShowroom room={mode==='none'?studioRoom:room} imageAspect={imageAspect} lightsOn={lightsOn}>{children}</HomeShowroom>
   return <div className="at-personal-room">
     {mode==='own'&&<div className="at-personal-room-controls">
       <strong>See it in your room</strong>

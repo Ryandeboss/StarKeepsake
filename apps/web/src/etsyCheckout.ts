@@ -1,4 +1,5 @@
 import type { OrderManifest } from './orderManifest'
+import {isSellableFrame} from './frameCatalog.ts'
 
 // Etsy is the seller-of-record checkout. StarKeepsake never receives payment
 // information, opens carts automatically, or exposes the design access key.
@@ -45,6 +46,8 @@ export function canContinueToEtsy(input:{
   const {designSaved,savedDesignId,manifest,listing}=input
   if(!designSaved||!savedDesignId||!isSavedDesignId(savedDesignId)||
     !manifest||!listing)return false
+  const trim=manifest.design.physicalArtwork
+  if(!trim||!isSellableFrame(trim.widthMm,trim.heightMm,manifest.preferences.finish))return false
   return manifest.reference===savedDesignId &&
     manifest.preferences.finish===listing.finish &&
     Boolean(listing.url) && manifest.status==='UNPAID_PREVIEW'

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent } from 'react'
 import type { DesignSpec } from '../designSpec'
@@ -8,7 +8,8 @@ import { NAMED_STAR_COLORS, projectObserverStar, starAppearance, starTwinkleSett
 import { starOptics } from '../skyPhotographicMath'
 import { starDisplayName, starDescription, starCatalogUrl, getStarContext } from '../starDetails'
 import { maskWorkingDimensions } from '../skyMaskMath'
-import { skyAbovePhotoStyle, skyAboveArtworkAspect } from '../frameSkyBalance'
+import { photoFitStyle, skyAbovePhotoStyle, skyAboveArtworkAspect } from '../frameSkyBalance'
+import { proportionalPhotoRect, sourcePointInPhoto, photoClipInsets, safePhotoFit } from '../frameComposition'
 import type { AbovePhotoFitMode } from '../frameSkyBalance'
 import { wrapWorkshopHeading, clampWorkshopPitch, observerPointInPanel } from '../skyWorkshopMath'
 import { starRevealDelay } from '../starReveal'
@@ -28,6 +29,7 @@ type Props = {
   cutoutUrl: string
   layout: 'above' | 'within'
   imageAspect: number
+  frameAspect?: number
   heading: number
   pitch: number
   fov: number
@@ -54,7 +56,7 @@ const SKY_DIRECTION_PRESETS = [
 export function SkyWorkshopPreview({
   stars, physicalStarIds, starCountHelp, editingPhysicalStars=false, onTogglePhysicalStar,
   revealPlaying=false,revealId=0,onReveal,onStopReveal,
-  photoUrl, cutoutUrl, layout, imageAspect,
+  photoUrl, cutoutUrl, layout, imageAspect, frameAspect,
   heading, pitch, fov, skyHeight, photoFit, glow, tone, maskAlpha, maskDimensions,
   showPerspectiveGuide, showroom, lightsOn, finish,
   onPerspectiveInteract, onHeading, onPitch,
@@ -62,7 +64,11 @@ export function SkyWorkshopPreview({
   const drag = useRef<{ x:number; y:number; heading:number; pitch:number } | null>(null)
   const [hoveredHip, setHoveredHip] = useState<number | null>(null)
   const [focusedHip, setFocusedHip] = useState<number | null>(null)
-  const artworkAspect=layout==='above'?skyAboveArtworkAspect(imageAspect,skyHeight):imageAspect
+  const artworkAspect=frameAspect??(layout==='above'?skyAboveArtworkAspect(imageAspect,skyHeight):imageAspect)
+  const fit=safePhotoFit(photoFit)
+  const photoRect=useMemo(()=>proportionalPhotoRect(imageAspect,artworkAspect,fit),[imageAspect,artworkAspect,fit])
+  const glowId=useId()
+  const clip=photoClipInsets(photoRect)
   // The separate sky and the photo span the same full panel width.
   // Their panel aspect ratios are derived from the same composite frame.
   const panelAspect=layout==='within'?artworkAspect:artworkAspect/(skyHeight/100)
@@ -77,13 +83,16 @@ export function SkyWorkshopPreview({
     if(!item.point.inFront)return false
     const panel=observerPointInPanel(item.point.x,item.point.y,panelAspect)
     if(!panel.inside)return false
-    if(layout!=='within'||!maskAlpha||!maskDimensions)return true
+    if(layout!=='within')return true
+    const source=frameAspect?sourcePointInPhoto(panel.x,panel.y,photoRect):panel
+    if(!source)return false
+    if(!maskAlpha||!maskDimensions)return true
     const {width,height}=maskWorkingDimensions(maskDimensions.width,maskDimensions.height)
     if(maskAlpha.length!==width*height)return true
-    const x=Math.max(0,Math.min(width-1,Math.floor(panel.x*width)))
-    const y=Math.max(0,Math.min(height-1,Math.floor(panel.y*height)))
+    const x=Math.max(0,Math.min(width-1,Math.floor(source.x*width)))
+    const y=Math.max(0,Math.min(height-1,Math.floor(source.y*height)))
     return maskAlpha[y*width+x]<110
-  }), [stars, heading, pitch, fov,layout,panelAspect,maskAlpha,maskDimensions])
+  }), [stars, heading, pitch, fov,layout,panelAspect,maskAlpha,maskDimensions,frameAspect,photoRect])
   const activeStar=visible.find(item=>item.star.hipparcosId===(hoveredHip??focusedHip))
   const revealEnabled=!showroom&&!editingPhysicalStars&&Boolean(onReveal)
   const revealing=revealEnabled&&revealPlaying&&visible.length>0
@@ -115,6 +124,7 @@ export function SkyWorkshopPreview({
   // Restore the original Sky Lab's camera-relative photographic sky:
   // skyRgb paints atmosphere only; every star still comes from Hipparcos.
   const sky = <div className={`skw-star-atmosphere skw-tone-${tone}${revealing?' skw-revealing':''}`}
+    style={frameAspect&&layout==='within'?{clipPath:'inset('+clip.map(n=>n*100+'%').join(' ')+')'}:undefined}
     aria-label={`${visible.length} catalogue stars projected for your chosen direction`}>
     <SkyAtmosphereCanvas heading={heading} pitch={pitch} fov={fov} enhanced={true} horizonGlow={glow}/>
     <div className="skw-color-grade" aria-hidden="true"/>
@@ -122,13 +132,15 @@ export function SkyWorkshopPreview({
       role="group" aria-label="Click a glowing star for its astronomical catalogue entry">
       {visible.map(({star,point,look,twinkle,optics})=>{
         const isMajor=look.named&&star.magnitude<1.5
+        const isPhysical=Boolean(physicalStarIds?.has(star.hipparcosId))
+        const printedOnly=showroom&&!editingPhysicalStars&&(!isPhysical||!lightsOn)
         return <a key={star.hipparcosId}
           href={editingPhysicalStars?undefined:starCatalogUrl(star)}
           role={editingPhysicalStars?'button':undefined}
           tabIndex={0}
           aria-pressed={editingPhysicalStars?physicalStarIds?.has(star.hipparcosId):undefined}
           target={editingPhysicalStars?undefined:"_blank"}
-          rel="noopener noreferrer" data-star-hit="true"
+          rel="noopener noreferrer" data-star-hit="true" data-printed-only={printedOnly?'true':undefined}
           onClick={event=>{
             if(editingPhysicalStars){event.preventDefault();onTogglePhysicalStar?.(star.hipparcosId)}
           }}
@@ -155,14 +167,14 @@ export function SkyWorkshopPreview({
             <circle cx={point.x} cy={point.y} r={Math.max(16,optics.haloRadius)}
               fill="transparent"/>
             <g pointerEvents="none"
-              className={isMajor?'skw-star-light skw-major':twinkle.animate?'skw-star-light skw-scintillate':'skw-star-light'}
+              className={printedOnly?'skw-star-light skw-printed-star':isMajor?'skw-star-light skw-major':twinkle.animate?'skw-star-light skw-scintillate':'skw-star-light'}
               style={{
                 animationDuration:`${twinkle.duration}s`,
                 animationDelay:`${twinkle.delay}s`,
                 '--twinkle-low':String(isMajor?Math.max(.86,twinkle.minimumOpacity-.055):twinkle.minimumOpacity),
               } as CSSProperties}>
               <defs>
-                <radialGradient id={`skw-glow-${star.hipparcosId}`}>
+                <radialGradient id={`${glowId}-skw-glow-${star.hipparcosId}`}>
                   <stop offset="0%" stopColor="#fffef9" stopOpacity={optics.haloOpacity*.92}/>
                   <stop offset="12%" stopColor={look.color} stopOpacity={optics.haloOpacity}/>
                   <stop offset="48%" stopColor={look.color} stopOpacity={optics.haloOpacity*.24}/>
@@ -170,7 +182,8 @@ export function SkyWorkshopPreview({
                 </radialGradient>
               </defs>
               <circle cx={point.x} cy={point.y} r={optics.haloRadius*(isMajor?1.16:1)}
-                fill={`url(#skw-glow-${star.hipparcosId})`}/>
+                fill={`url(#${glowId}-skw-glow-${star.hipparcosId})`}
+                opacity={printedOnly?.12:1}/>
               <circle cx={point.x} cy={point.y} r={optics.coreRadius}
                 fill={look.color} opacity={optics.coreOpacity}/>
               <circle cx={point.x} cy={point.y} r={Math.max(.3,optics.coreRadius*.34)}
@@ -232,13 +245,13 @@ export function SkyWorkshopPreview({
             {sky}
             <img className="skw-foreground" src={cutoutUrl || photoUrl}
               alt={cutoutUrl ? 'Your preserved foreground over the directed star field'
-                : 'Your original photograph'} draggable={false}/>
+                : 'Your original photograph'} style={frameAspect?photoFitStyle(fit):undefined} draggable={false}/>
             {!cutoutUrl && <span className="skw-unprepared">Edit the sky mask to reveal stars within your photograph</span>}
           </> : <>
             <div className="skw-sky-above" style={{height:`${skyHeight}%`}}>{sky}</div>
             <div className="skw-photo-below" style={{top:`${skyHeight}%`}}>
               <img src={photoUrl} alt="Your complete original photograph below its starry sky"
-                style={skyAbovePhotoStyle(photoFit)} draggable={false}/>
+                style={frameAspect?photoFitStyle(fit):skyAbovePhotoStyle(photoFit)} draggable={false}/>
             </div>
           </>}
           {showPerspectiveGuide && !showroom && !revealing && <div className="skw-gesture-guide" aria-hidden="true">

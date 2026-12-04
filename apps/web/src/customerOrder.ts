@@ -1,5 +1,7 @@
 import type { DesignSpec } from './designSpec'
 import type { AbovePhotoFitMode } from './frameSkyBalance'
+import { proportionalPhotoRect, safePhotoFit } from './frameComposition'
+import { frameForTrim, frameSizeLabel } from './frameCatalog'
 import { projectObserverStar } from './skyImmersiveData'
 import { observerPointInPanel } from './skyWorkshopMath'
 import { orderReference, makeOrderManifest, zipFiles } from './orderManifest'
@@ -31,17 +33,16 @@ const png=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>{
 })
 function placePhoto(ctx:CanvasRenderingContext2D,img:HTMLImageElement,
   x:number,y:number,w:number,h:number,fit:AbovePhotoFitMode){
-  const ratio=img.naturalWidth/img.naturalHeight
-  if(fit==='stretch'){ctx.drawImage(img,x,y,w,h);return}
-  if(fit==='fit'){
-    const fw=Math.min(w,h*ratio),fh=fw/ratio
-    ctx.drawImage(img,x+(w-fw)/2,y+(h-fh)/2,fw,fh);return
-  }
-  const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)
-  const sw=w/scale,sh=h/scale
-  const sx=(img.naturalWidth-sw)/2
-  const sy=fit==='top-crop'?img.naturalHeight-sh:fit==='bottom-crop'?0:(img.naturalHeight-sh)/2
-  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h)
+  const r=proportionalPhotoRect(img.naturalWidth/img.naturalHeight,w/h,fit)
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
+  ctx.drawImage(img,x+r.x*w,y+r.y*h,r.width*w,r.height*h)
+  ctx.restore()
+}
+/** Limit woven sky to the same source-photo footprint; dark margins never get LEDs. */
+function clipWovenSky(ctx:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,w:number,h:number,fit:AbovePhotoFitMode){
+  const r=proportionalPhotoRect(img.naturalWidth/img.naturalHeight,w/h,fit)
+  ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
+  ctx.beginPath();ctx.rect(x+r.x*w,y+r.y*h,r.width*w,r.height*h);ctx.clip()
 }
 async function createOrderSheet(manifest:OrderManifest,photoUrl:string,
   preparedUrl:string):Promise<Blob>{
@@ -55,12 +56,16 @@ async function createOrderSheet(manifest:OrderManifest,photoUrl:string,
   ctx.font='30px Georgia';ctx.fillStyle='#efd3a0'
   ctx.fillText('DESIGN ID  '+manifest.reference,90,203)
   const {design,preferences:p}=manifest
-  const x=112,y=270,w=1176,h=1220
-  ctx.fillStyle='#684831';ctx.fillRect(x-17,y-17,w+34,h+34)
-  ctx.fillStyle='#ca9e6e';ctx.fillRect(x-8,y-8,w+16,h+16)
+  const h=1220,w=Math.min(1176,h*design.physicalArtwork.widthMm/design.physicalArtwork.heightMm),x=(1400-w)/2,y=270
+  const prepared=p.layout==='within'?await readImage(preparedUrl):null
+  const fit=safePhotoFit(p.photoFit)
+  ctx.fillStyle=p.finish==='ebony'?'#222528':'#684831';ctx.fillRect(x-17,y-17,w+34,h+34)
+  ctx.fillStyle=p.finish==='ebony'?'#494b4d':'#ca9e6e';ctx.fillRect(x-8,y-8,w+16,h+16)
   const skyHeight=p.layout==='within'?h:h*p.skyHeight/100
   const palette=p.tone==='teal'?['#081924','#194a5b']:p.tone==='indigo'?
     ['#050e25','#1b2850']:['#040c1d','#213f57']
+  ctx.fillStyle='#071723';ctx.fillRect(x,y,w,h)
+  ctx.save();if(prepared)clipWovenSky(ctx,prepared,x,y,w,h,fit)
   const grad=ctx.createLinearGradient(0,y,0,y+skyHeight)
   grad.addColorStop(0,palette[0]);grad.addColorStop(1,palette[1])
   ctx.fillStyle=grad;ctx.fillRect(x,y,w,skyHeight)
@@ -81,8 +86,9 @@ async function createOrderSheet(manifest:OrderManifest,photoUrl:string,
   }
   ctx.shadowBlur=0
   // Match the preview layer order: star field BEHIND the preserved foreground.
-  if(p.layout==='within'){
-    ctx.drawImage(await readImage(preparedUrl),x,y,w,h)
+  ctx.restore()
+  if(prepared){
+    placePhoto(ctx,prepared,x,y,w,h,fit)
   }else{
     ctx.fillStyle='#0b1929';ctx.fillRect(x,y+skyHeight,w,h-skyHeight)
     placePhoto(ctx,await readImage(photoUrl),x,y+skyHeight,w,h-skyHeight,p.photoFit)
@@ -94,7 +100,7 @@ async function createOrderSheet(manifest:OrderManifest,photoUrl:string,
   ctx.fillText('Place '+(design.moment.location?.displayName??'Unknown').slice(0,85),90,1672)
   ctx.fillText('View '+p.heading.toFixed(0)+'° / '+p.pitch.toFixed(0)+'° · '+p.layout+
     ' · '+p.finish+' wood · '+p.tone+' · '+(p.glow?'glow':'no glow'),90,1712)
-  ctx.fillText('Illuminated stars: '+illuminatedHip.size+' selected (up to 24) · 11 × 14 in',90,1760)
+  ctx.fillText('Illuminated stars: '+illuminatedHip.size+' selected (up to 24) · '+frameSizeLabel(Number((design.physicalArtwork.widthMm/25.4).toFixed(2)),Number((design.physicalArtwork.heightMm/25.4).toFixed(2))),90,1760)
   ctx.font='17px sans-serif';ctx.fillStyle='#abc4c8'
   ctx.fillText('Your original photo and exact star map are privately saved under this Design ID.',90,1820)
   ctx.font='14px sans-serif';ctx.fillStyle='#8ba8ad'
@@ -115,6 +121,9 @@ async function createManufacturingTrim(manifest:OrderManifest,photoUrl:string,
   const w=trim.width,h=trim.height
   ctx.fillStyle='#071723';ctx.fillRect(0,0,w,h)
   const skyHeight=p.layout==='within'?h:h*p.skyHeight/100
+  const prepared=p.layout==='within'?await readImage(foregroundUrl):null
+  const fit=safePhotoFit(p.photoFit)
+  ctx.save();if(prepared)clipWovenSky(ctx,prepared,0,0,w,h,fit)
   const grad=ctx.createLinearGradient(0,0,0,skyHeight)
   const palette=p.tone==='teal'?['#081924','#194a5b']:p.tone==='indigo'?
     ['#050e25','#1b2850']:['#040c1d','#213f57']
@@ -136,9 +145,9 @@ async function createManufacturingTrim(manifest:OrderManifest,photoUrl:string,
     ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill()
   }
   ctx.shadowBlur=0
-  if(p.layout==='within'){
-    const prepared=await readImage(foregroundUrl)
-    ctx.drawImage(prepared,0,0,w,h)
+  ctx.restore()
+  if(prepared){
+    placePhoto(ctx,prepared,0,0,w,h,fit)
   }else{
     ctx.fillStyle='#071723';ctx.fillRect(0,skyHeight,w,h-skyHeight)
     placePhoto(ctx,await readImage(photoUrl),0,skyHeight,w,h-skyHeight,p.photoFit)
@@ -209,6 +218,7 @@ export async function createCustomerPacket(input:{
   manifest.manufacturing={
     print:printSpecification(input.design.physicalArtwork.widthMm,
       input.design.physicalArtwork.heightMm),
+    frameVariant:frameForTrim(input.design.physicalArtwork.widthMm,input.design.physicalArtwork.heightMm,input.prefs.finish),
     selectedPhysicalStars:input.design.physicalStars?.length??null,
     physicalMax:input.design.physicalSelection?.maxPhysicalStars??null,
     physicalSelectionVersion:input.design.physicalSelection?.algorithm??null,
@@ -236,7 +246,7 @@ export async function createCustomerPacket(input:{
     artworkWidthMm:input.design.physicalArtwork.widthMm,
     artworkHeightMm:input.design.physicalArtwork.heightMm,
     layout:input.prefs.layout,skyHeight:input.prefs.skyHeight,
-    photoFit:input.prefs.photoFit,preparedWidth,preparedHeight,visual
+    photoFit:safePhotoFit(input.prefs.photoFit),proportionalWithin:true,preparedWidth,preparedHeight,visual
   })
   manifest.manufacturing.photoQuality=quality
   manifest.expectedFiles.push('photo-quality-report.json')

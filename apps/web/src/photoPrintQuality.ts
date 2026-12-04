@@ -15,6 +15,7 @@ export type PhotoQualityInput={
   artworkWidthMm:number;artworkHeightMm:number;
   layout:'above'|'within';skyHeight:number;photoFit:AbovePhotoFitMode;
   preparedWidth?:number|null;preparedHeight?:number|null;
+  proportionalWithin?:boolean;
   visual?:PhotoVisualMetrics|null
 }
 export type PhotoQualityStatus='excellent'|'good'|'caution'|'review'
@@ -51,19 +52,20 @@ export function assessPhotoPrintQuality(input:PhotoQualityInput):PhotoQualityRep
   const height=layout==='within'&&input.preparedHeight?Math.min(sh,input.preparedHeight):sh
   let printedWidth=panelW,printedHeight=panelH
   let usedWidth=sw,usedHeight=sh,cropX=0,cropY=0
-  // Within-photo compositor currently stretches its prepared foreground to
-  // full trim. Report both anisotropic PPI and possible distortion honestly.
-  if(layout==='above' && photoFit==='fit'){
+  // Older frozen reports used stretch. New proportional exports use the same fit/crop as the preview.
+  const proportional=layout==='above'||input.proportionalWithin===true
+  if(proportional && photoFit==='fit'){
     const scale=Math.min(panelW/sw,panelH/sh)
     printedWidth=sw*scale;printedHeight=sh*scale
-  }else if(layout==='above'&&photoFit!=='stretch'){
+  }else if(proportional&&photoFit!=='stretch'){
     const scale=Math.max(panelW/sw,panelH/sh)
     usedWidth=Math.min(sw,panelW/scale);usedHeight=Math.min(sh,panelH/scale)
     cropX=(sw-usedWidth)/2
     cropY=photoFit==='top-crop'?sh-usedHeight:
       photoFit==='bottom-crop'?0:(sh-usedHeight)/2
   }
-  const ppiX=width/printedWidth,ppiY=height/printedHeight
+  const ppiX=(input.proportionalWithin?width*usedWidth/sw:width)/printedWidth
+  const ppiY=(input.proportionalWithin?height*usedHeight/sh:height)/printedHeight
   const effectivePpi=Math.min(ppiX,ppiY)
   const artworkIs11x14=isExact11x14Artwork(wm,hm)
   const warnings:string[]=[]
@@ -72,7 +74,7 @@ export function assessPhotoPrintQuality(input:PhotoQualityInput):PhotoQualityRep
     warnings.push('This saved artwork is not the required 11 × 14-inch physical trim. Do not resize a legacy design silently; revalidate its composition and LED placement.')
     needsOwnerReview=true
   }
-  if(layout==='within'||photoFit==='stretch'){
+  if((layout==='within'&&!input.proportionalWithin)||photoFit==='stretch'){
     const sourceAspect=sw/sh
     const printAspect=panelW/panelH
     if(Math.abs(sourceAspect/printAspect-1)>tolerance){
