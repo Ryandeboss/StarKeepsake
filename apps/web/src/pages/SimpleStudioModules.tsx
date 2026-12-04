@@ -182,7 +182,7 @@ export function SimpleStudioModule({module,adminKey,designId,simulated,
     </div>}
     {error&&<div className="simple-error" role="alert">{error}</div>}
     {loaded&&module==='parts'&&<>
-      {frozen?.plan.product&&<p className="simple-frame-summary"><strong>Frame: </strong>{Number((frozen.plan.product.trimWidthMm/25.4).toFixed(2))} × {Number((frozen.plan.product.trimHeightMm/25.4).toFixed(2))} in · {frozen.plan.product.frameVariant?.label??frozen.plan.product.frameFinish}</p>}
+      {frozen?.plan.product&&<div className="simple-frame-summary"><strong>Frame: </strong>{Number((frozen.plan.product.trimWidthMm/25.4).toFixed(2))} × {Number((frozen.plan.product.trimHeightMm/25.4).toFixed(2))} in · {frozen.plan.product.frameVariant?.label??frozen.plan.product.frameFinish}</div>}
       <div className="simple-progress">
         <strong>{checkedParts} of {relevant.length} ready</strong>
         <progress value={checkedParts} max={relevant.length||1}/>

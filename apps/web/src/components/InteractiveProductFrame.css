@@ -1,0 +1,88 @@
+/* Lightweight 2.5D studio model: thin front lip, distinct side/back planes,
+ * full trim artwork with no decorative mat. Texture is procedural rather
+ * than an actual photographed SKU. Every LED is on the existing star map. */
+.at-shell .skp-product{
+ --wood-base:#785033;--wood-light:#b68a5c;--wood-dark:#37251a;--edge:#b18459;
+ --material-texture:url('/showroom/frame-wood-grain.svg');
+ position:relative;min-width:0;overflow:hidden;background:#111b25;
+}
+.at-shell .skp-product[data-finish=ebony]{--wood-base:#232527;--wood-light:#55585a;--wood-dark:#0b0d0f;--edge:#565b5d;--material-texture:url('/showroom/frame-fine-grain.svg')}
+.at-shell .skp-product[data-finish=oak]{--wood-base:#b28c5e;--wood-light:#e2c7a0;--wood-dark:#795635;--edge:#d9b98a}
+.at-shell .skp-stage{
+ position:relative;display:grid;place-items:center;isolation:isolate;
+ min-height:clamp(350px,54vw,600px);padding:46px 12% 55px;
+ background:radial-gradient(ellipse at 48% 31%,#4d535b 0%,#293540 43%,#111a24 85%);
+ perspective:1000px;container-type:inline-size;cursor:grab;touch-action:pan-y;outline-offset:-4px;
+}
+.at-shell .skp-stage[data-dragging=true]{cursor:grabbing}
+.at-shell .skp-floor{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 52% 89%,#020408bd 0%,#02050865 13%,transparent 46%);z-index:-1}
+.at-shell .skp-object{
+ --inspect-x:-7deg;--inspect-y:18deg;
+ --frame-width:min(100%,380px);
+ --body-depth:clamp(24px,calc(min(100cqw,380px) * var(--depth-ratio)),112px);
+ --rim:clamp(6px,1.7cqw,11px);
+ position:relative;width:var(--frame-width);
+ transform-style:preserve-3d;
+ transform:rotateX(var(--inspect-x)) rotateY(var(--inspect-y));
+ transition:transform .42s cubic-bezier(.2,.75,.2,1);will-change:transform;
+}
+.at-shell .skp-stage[data-dragging=true] .skp-object{transition:none}
+.at-shell .skp-front{
+ position:relative;padding:var(--rim);width:100%;
+ background-image:linear-gradient(125deg,#fff2,transparent 32%,#0003 78%),var(--material-texture);
+ background-color:var(--wood-base);background-size:auto,200px 180px;
+ border:1px solid var(--edge);border-radius:1px;
+ box-shadow:inset 1px 1px 2px #fff5,inset -2px -2px 4px #0007,0 0 0 1px #100d0a;
+}
+.at-shell .skp-side,.at-shell .skp-back{
+ position:absolute;pointer-events:none;backface-visibility:visible;
+ background-color:var(--wood-base);background-image:linear-gradient(125deg,#fff1,#0006 88%),var(--material-texture);
+ background-size:auto,180px 180px;box-shadow:inset 0 0 0 1px #0006;
+}
+.at-shell .skp-left,.at-shell .skp-right{top:0;bottom:0;width:var(--body-depth)}
+.at-shell .skp-left{left:0;transform-origin:left center;transform:rotateY(90deg);background-color:var(--wood-dark)}
+.at-shell .skp-right{right:0;transform-origin:right center;transform:rotateY(-90deg);background-color:var(--wood-base)}
+.at-shell .skp-top,.at-shell .skp-bottom{left:0;right:0;height:var(--body-depth)}
+.at-shell .skp-top{top:0;transform-origin:center top;transform:rotateX(-90deg);background-color:var(--wood-light)}
+.at-shell .skp-bottom{bottom:0;transform-origin:center bottom;transform:rotateX(90deg);background-color:var(--wood-dark)}
+.at-shell .skp-back{inset:0;transform:translateZ(calc(-1 * var(--body-depth))) rotateY(180deg);background:#1b1815;backface-visibility:hidden}
+.at-shell .skp-insert{position:relative;aspect-ratio:var(--art-aspect);overflow:hidden;background:#071723;box-shadow:inset 0 0 5px #0008,0 0 0 1px #1b1511}
+.at-shell .skp-glass{position:absolute;inset:0;pointer-events:none;z-index:10;background:linear-gradient(117deg,#fff0 9%,#fff1 13%,#fff0 25%,#fff0 65%,#fff1 78%,#fff0 86%);box-shadow:inset 0 0 9px #0004}
+.at-shell .skp-product .skw-product-art{
+ width:100%;height:100%;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;pointer-events:none;
+}
+.at-shell .skp-product .skw-product-art :is(.skw-topline,.skw-footline,.skw-star-detail){display:none}
+.at-shell .skp-product .skw-product-art .skw-frame-rail{
+ display:block;width:100%;height:100%;min-height:0;max-height:none;padding:0;margin:0;background:none;perspective:none;
+}
+.at-shell .skp-product .skw-product-art .skw-frame{
+ width:100%!important;height:100%;min-width:0;max-width:none;max-height:none;padding:0;margin:0;border:0;border-radius:0;
+ background:none;box-shadow:none;transform:none;transition:none;
+}
+.at-shell .skp-product .skw-product-art .skw-frame::after,.at-shell .skp-product .skw-product-art .skw-frame::before{display:none}
+.at-shell .skp-product .skw-product-art .skw-artwork{width:100%;height:100%;aspect-ratio:var(--art-aspect);box-shadow:none;border:0;outline:0}
+.at-shell .skp-product .skw-product-art .skw-catalog-stars{opacity:1}
+.at-shell .skp-product .skw-product-art .skw-printed-star{opacity:.7;animation:none}
+.at-shell .skp-product .skw-product-art .skw-printed-star path{display:none}
+.skw-product-led{animation:skp-led-breathe ease-in-out infinite;opacity:var(--led-high,.9)}
+@keyframes skp-led-breathe{0%,100%{opacity:var(--led-high,.9)}28%{opacity:var(--led-low,.5)}65%{opacity:.86}82%{opacity:.65}}
+.at-shell .skp-inspect-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;background:#121e29;border-top:1px solid #ffffff15}
+.at-shell .skp-inspect-bar>div:first-child{display:grid;gap:4px}
+.at-shell .skp-inspect-bar strong{font:650 14px var(--studio-sans);color:var(--studio-ivory)}
+.at-shell .skp-inspect-bar small{font:500 12px/1.4 var(--studio-sans);color:var(--studio-muted)}
+.at-shell .skp-view-buttons{display:flex;gap:7px;flex-wrap:wrap}
+.at-shell .skp-view-buttons button{min-height:42px;padding:8px 12px;background:#1d2e3b;border:1px solid #54636d;border-radius:9px;color:var(--studio-ivory);font:650 12px var(--studio-sans)}
+.at-shell .skp-view-buttons button:hover{border-color:var(--studio-gold)}
+.at-shell .skp-light-caption{display:flex;align-items:center;gap:8px;padding:0 18px 13px;background:#121e29;color:var(--studio-muted);font:600 12px/1.5 var(--studio-sans)}
+.at-shell .skp-light-caption i{width:8px;height:8px;border-radius:50%;background:#65727c;flex:none}
+.at-shell .skp-product[data-lit=true] .skp-light-caption i{background:#ffe2ad;box-shadow:0 0 12px #ffd599b0}
+@media(max-width:680px){
+ .at-shell .skp-stage{min-height:310px;padding:32px 13% 40px}
+ .at-shell .skp-object{--rim:clamp(5px,1.9cqw,9px)}
+ .at-shell .skp-inspect-bar{padding:12px}
+ .at-shell .skp-light-caption{padding:0 12px 12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .at-shell .skp-object{transition:none}
+ .at-shell .skw-product-led{animation:none;opacity:.88}
+}

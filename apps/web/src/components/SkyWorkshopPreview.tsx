@@ -41,6 +41,7 @@ type Props = {
   maskDimensions?: { width: number; height: number } | null
   showPerspectiveGuide: boolean
   showroom: boolean
+  productView?: boolean
   lightsOn: boolean
   finish: 'walnut'|'oak'|'ebony'
   onPerspectiveInteract: () => void
@@ -58,7 +59,7 @@ export function SkyWorkshopPreview({
   revealPlaying=false,revealId=0,onReveal,onStopReveal,
   photoUrl, cutoutUrl, layout, imageAspect, frameAspect,
   heading, pitch, fov, skyHeight, photoFit, glow, tone, maskAlpha, maskDimensions,
-  showPerspectiveGuide, showroom, lightsOn, finish,
+  showPerspectiveGuide, showroom, productView=false, lightsOn, finish,
   onPerspectiveInteract, onHeading, onPitch,
 }: Props) {
   const drag = useRef<{ x:number; y:number; heading:number; pitch:number } | null>(null)
@@ -134,10 +135,13 @@ export function SkyWorkshopPreview({
         const isMajor=look.named&&star.magnitude<1.5
         const isPhysical=Boolean(physicalStarIds?.has(star.hipparcosId))
         const printedOnly=showroom&&!editingPhysicalStars&&(!isPhysical||!lightsOn)
+        const productLed=productView&&isPhysical&&lightsOn
+        const ledStrength=Math.min(1,Math.max(.42,1-star.magnitude*.075))
+        const ledRadius=3.6+ledStrength*3.2
         return <a key={star.hipparcosId}
-          href={editingPhysicalStars?undefined:starCatalogUrl(star)}
+          href={editingPhysicalStars||productView?undefined:starCatalogUrl(star)}
           role={editingPhysicalStars?'button':undefined}
-          tabIndex={0}
+          tabIndex={productView?-1:0}
           aria-pressed={editingPhysicalStars?physicalStarIds?.has(star.hipparcosId):undefined}
           target={editingPhysicalStars?undefined:"_blank"}
           rel="noopener noreferrer" data-star-hit="true" data-printed-only={printedOnly?'true':undefined}
@@ -152,8 +156,8 @@ export function SkyWorkshopPreview({
           aria-label={editingPhysicalStars?
             `${physicalStarIds?.has(star.hipparcosId)?'Remove':'Add'} physical LED for HIP ${star.hipparcosId}, magnitude ${star.magnitude.toFixed(2)}`:
             `Explore ${starDescription(star)} in the SIMBAD catalogue`}
-          onPointerDown={event=>{onStopReveal?.();event.stopPropagation()}}
-          onMouseEnter={()=>setHoveredHip(star.hipparcosId)}
+          onPointerDown={event=>{if(!productView){onStopReveal?.();event.stopPropagation()}}}
+          onMouseEnter={()=>{if(!productView)setHoveredHip(star.hipparcosId)}}
           onMouseLeave={()=>setHoveredHip(null)}
           onFocus={()=>{onStopReveal?.();setFocusedHip(star.hipparcosId)}}
           onBlur={()=>setFocusedHip(null)}>
@@ -167,7 +171,7 @@ export function SkyWorkshopPreview({
             <circle cx={point.x} cy={point.y} r={Math.max(16,optics.haloRadius)}
               fill="transparent"/>
             <g pointerEvents="none"
-              className={printedOnly?'skw-star-light skw-printed-star':isMajor?'skw-star-light skw-major':twinkle.animate?'skw-star-light skw-scintillate':'skw-star-light'}
+              className={productView||printedOnly?'skw-star-light skw-printed-star':isMajor?'skw-star-light skw-major':twinkle.animate?'skw-star-light skw-scintillate':'skw-star-light'}
               style={{
                 animationDuration:`${twinkle.duration}s`,
                 animationDelay:`${twinkle.delay}s`,
@@ -183,7 +187,7 @@ export function SkyWorkshopPreview({
               </defs>
               <circle cx={point.x} cy={point.y} r={optics.haloRadius*(isMajor?1.16:1)}
                 fill={`url(#${glowId}-skw-glow-${star.hipparcosId})`}
-                opacity={printedOnly?.12:1}/>
+                opacity={productView?.07:printedOnly?.12:1}/>
               <circle cx={point.x} cy={point.y} r={optics.coreRadius}
                 fill={look.color} opacity={optics.coreOpacity}/>
               <circle cx={point.x} cy={point.y} r={Math.max(.3,optics.coreRadius*.34)}
@@ -193,6 +197,21 @@ export function SkyWorkshopPreview({
                 <path d={`M ${point.x} ${point.y-optics.haloRadius} V ${point.y+optics.haloRadius}`}/>
               </g>}
             </g>
+            {productLed&&<g className="skw-product-led" pointerEvents="none" style={{
+              '--led-low':String(.42+ledStrength*.18),'--led-high':String(.76+ledStrength*.24),
+              animationDuration:(3.4+(star.hipparcosId%9)*.29)+'s',
+              animationDelay:-(star.hipparcosId%19)*.37+'s',
+            } as CSSProperties}>
+              <defs><radialGradient id={`${glowId}-led-${star.hipparcosId}`}>
+                <stop offset="0%" stopColor="#fff5dc" stopOpacity=".92"/>
+                <stop offset="18%" stopColor="#ffe5ae" stopOpacity=".52"/>
+                <stop offset="48%" stopColor="#ffdb9c" stopOpacity=".15"/>
+                <stop offset="100%" stopColor="#ffd59a" stopOpacity="0"/>
+              </radialGradient></defs>
+              <circle cx={point.x} cy={point.y} r={ledRadius*4.2} fill={`url(#${glowId}-led-${star.hipparcosId})`}/>
+              <circle cx={point.x} cy={point.y} r={ledRadius*.69} fill="#ffe7b7" opacity=".75"/>
+              <circle cx={point.x} cy={point.y} r={ledRadius*.37} fill="#fffdf6"/>
+            </g>}
             {isMajor&&layout==='within'&&<text x={point.x+13} y={point.y-12}
               className="skw-star-name" pointerEvents="none">{starDisplayName(star)}</text>}
           </g>
@@ -201,7 +220,7 @@ export function SkyWorkshopPreview({
     </svg>
   </div>
 
-  return <div className={`skw-workshop ${showroom?'skw-showroom':''} ${lightsOn?'skw-lights-on':'skw-lights-off'} skw-finish-${finish}`}>
+  return <div className={`skw-workshop ${showroom?'skw-showroom':''} ${productView?'skw-product-art':''} ${lightsOn?'skw-lights-on':'skw-lights-off'} skw-finish-${finish}`}>
     <div className="skw-topline">
       <span>YOUR NIGHT / LIVE FRAME</span>
       <span>LOOKING {Math.round(heading)}° · UP {Math.round(pitch)}°</span>
@@ -212,7 +231,7 @@ export function SkyWorkshopPreview({
     </div>
     <div className="skw-frame-rail"
       onPointerMove={event=>{
-        if(!showroom||editingPhysicalStars||event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+        if(!showroom||productView||editingPhysicalStars||event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
         const rect=event.currentTarget.getBoundingClientRect()
         if(!rect.width||!rect.height)return
         const dx=(event.clientX-rect.left)/rect.width-.5
@@ -236,7 +255,7 @@ export function SkyWorkshopPreview({
         <div className={`skw-artwork ${layout==='above'?'skw-artwork--above':''}`}
           style={{aspectRatio:String(artworkAspect)}}
           role="group"
-          aria-label={showroom?'Framed keepsake display in a simulated room':'Drag to choose which direction the sky faces'}
+          aria-label={productView?'Exact artwork in the interactive frame':showroom?'Framed keepsake display':'Drag to choose which direction the sky faces'}
           tabIndex={showroom?-1:0} onPointerDown={start} onPointerMove={move}
           onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
           onKeyDown={onKeys}>
@@ -271,7 +290,7 @@ export function SkyWorkshopPreview({
           </div>}
         </div>
       </div>
-      {activeStar&&<div className={`skw-star-detail ${layout==='above'?'skw-star-detail--compact':''}`}
+      {!productView&&activeStar&&<div className={`skw-star-detail ${layout==='above'?'skw-star-detail--compact':''}`}
         role="status" aria-live="polite">
         <strong>{starDisplayName(activeStar.star)}</strong>
         {layout==='above'

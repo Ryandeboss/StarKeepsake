@@ -4,9 +4,9 @@ import { generateAstronomy, resolveMoment, searchLocations } from '../api'
 import type { LocationCandidate } from '../api'
 import { SkyMaskEditor } from '../components/SkyMaskEditor'
 import { SkyWorkshopPreview, SkyWorkshopOrientation } from '../components/SkyWorkshopPreview'
-import { PersonalRoomPreview } from '../components/PersonalRoomPreview'
+import { InteractiveProductFrame } from '../components/InteractiveProductFrame'
 import { AssistedDesignRequest } from '../components/AssistedDesignRequest'
-import { ROOM_OPTIONS, WOOD_OPTIONS } from '../components/HomeShowroomOptions'
+import { WOOD_OPTIONS } from '../components/HomeShowroomOptions'
 import type { RoomScene } from '../components/HomeShowroomOptions'
 import { detectWorkshopSky } from '../skyBlend'
 import { recommendedSkyPlacement } from '../skyPlacement'
@@ -180,7 +180,6 @@ export function ExperiencePage() {
     return ()=>window.clearTimeout(timer)
   },[starRevealPlaying,starRevealId,stage])
   const [assisted,setAssisted]=useState(false)
-  const [roomMode,setRoomMode]=useState<'none'|'own'|'sample'|'flat'>('none')
   const [openRelight,setOpenRelight]=useState(false)
   const physicalInspector=new URLSearchParams(window.location.search).get('physicalInspector')==='1'
   const trialPhotoMode=new URLSearchParams(window.location.search).get('trial')==='1'
@@ -624,7 +623,7 @@ export function ExperiencePage() {
     overlayObject.current=''
     cutoutObject.current=''
     setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
-    setOpenRelight(false);setRoomMode('none');setAssisted(false)
+    setOpenRelight(false);setAssisted(false)
     setPhotoUrl(url)
     setOverlayUrl('')
     setCutoutUrl('')
@@ -886,7 +885,6 @@ export function ExperiencePage() {
   const frameLabel=frameSizeLabel(Number((design.physicalArtwork.widthMm/25.4).toFixed(2)),Number((design.physicalArtwork.heightMm/25.4).toFixed(2)))
   const recommendedFrame=dimensions?recommendFrame(naturalCompositionAspect(dimensions.width/dimensions.height,placement,skyPercent),finish):null
   const frameMatchesRecommendation=frameVariant?.id===recommendedFrame?.id&&Boolean(recommendedFrame)
-  const studioRoom=WOOD_OPTIONS.find(choice=>choice.id===finish)?.scene??'studio-walnut'
   const orderPreferences:OrderPreferences={
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
@@ -1486,19 +1484,13 @@ export function ExperiencePage() {
             <div className="at-observatory-next">
               <span className="at-kicker">NEXT / YOUR KEEPSAKE</span>
               <strong>Ready to make it yours?</strong>
-              <p>Choose your frame and prepare your order. Room visualization is optional.</p>
+              <p>Inspect your illuminated keepsake, choose its frame and prepare your order.</p>
               <button type="button" className="at-primary"
                 onClick={()=>{
-                  if(dimensions&&dimensions.width/dimensions.height<.82&&room==='warm'){
-                    setRoom('portrait')
-                  }
-                  setRoomMode('none');setStage('home')
+                  setStage('home')
                   window.scrollTo({top:0,behavior:'auto'})
                 }}>
                 Continue to purchase <span>↗</span>
-              </button>
-              <button type="button" className="at-outline" onClick={()=>{setRoomMode('own');setStage('home');window.scrollTo({top:0,behavior:'auto'})}}>
-                See my keepsake in a room (optional)
               </button>
             </div>
           </aside>
@@ -1513,11 +1505,11 @@ export function ExperiencePage() {
         <div className="at-home-heading">
           <span className="at-kicker">CHAPTER 05 / BRING YOUR NIGHT HOME</span>
           <h1>A memory made<br/><em>to live with.</em></h1>
-          <p>Choose your frame finish, review your illuminated stars, and prepare your order. Preview it in a room if you like.</p>
+          <p>Inspect your frame, watch your selected stars come to life, and prepare your order.</p>
         </div>
         <div className="at-home-layout">
           <div className="at-home-left">
-            <div className="at-showroom-feature" data-room-mode={roomMode} data-illumination={lightsOn?'on':'off'}>
+            <div className="at-showroom-feature at-product-feature" data-illumination={lightsOn?'on':'off'}>
               <div className="at-showroom-feature-header">
                 <div><span className="at-kicker">YOUR FINISHED DESIGN</span>
                   <strong>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak (legacy)'}</strong></div>
@@ -1527,10 +1519,10 @@ export function ExperiencePage() {
                   {lightsOn?'Lights on':'Lights off'}
                 </button>
               </div>
-            <PersonalRoomPreview mode={roomMode} room={room} studioRoom={studioRoom} lightsOn={lightsOn}
-              imageAspect={frameAspect}>
+            <InteractiveProductFrame finish={finish} lightsOn={lightsOn} frameAspect={frameAspect}
+              depthRatio={(frameVariant?.depthIn??2.5)/(design.physicalArtwork.widthMm/25.4)}>
               <SkyWorkshopPreview
-                showroom={true} lightsOn={lightsOn} finish={finish}
+                productView={true} showroom={true} lightsOn={lightsOn} finish={finish}
                 stars={physicalInspector&&physicalOnly?(activeDesign.physicalStars??[]):design.stars}
               physicalStarIds={physicalStarIds} photoUrl={photoUrl} cutoutUrl={cutoutUrl}
                 layout={placement}
@@ -1541,10 +1533,10 @@ export function ExperiencePage() {
                 showPerspectiveGuide={false}
                 onPerspectiveInteract={()=>{}}
                 onHeading={()=>{}} onPitch={()=>{}}/>
-            </PersonalRoomPreview>
+            </InteractiveProductFrame>
               <div className="at-showroom-feature-caption">
-                <span>{roomMode==='sample'?'Photographic room study':roomMode==='own'?'Personal room preview':roomMode==='flat'?'Flat frame proof':'Photographic studio study'}</span>
-                <span>Illustrative · {frameLabel} artwork</span>
+                <span>Interactive product visualization</span>
+                <span>{frameLabel} artwork · {design.framePresetId==='11x14'?'11:14':frameAspect.toFixed(3)+':1'}</span>
               </div>
             </div>
             {physicalView&&<div className="at-physical-count-total">
@@ -1710,17 +1702,7 @@ export function ExperiencePage() {
               <small>Projected print coordinates for this camera view, not a drill-ready plan.
                 Compare against the physical printed proof.</small>
             </section>}
-            <div className="at-home-customize">
-              <div className="at-home-lighting">
-                <div><span className="at-home-control-kicker">03 / LIGHT THE STARS</span>
-                  <strong>{lightsOn?'Evening ambience · stars glowing':'Daylight ambience · star lights resting'}</strong></div>
-                <button type="button" aria-pressed={lightsOn}
-                  onClick={()=>setLightsOn(value=>!value)}>
-                  {lightsOn?'✦ Turn the stars off':'✧ Illuminate the stars'}
-                </button>
-              </div>
-            </div>
-            <p className="at-home-render-note">{roomMode==='own'?'Your room photo stays in this browser. Placement and size are illustrative, not measured AR.':roomMode==='sample'?'Sample rooms are illustrative photographic mockups, not exact-scale product photos.':'Studio mockups use illustrative photographic frame assets. The flat proof shows your exact artwork proportions.'} Final materials and lighting require physical proof.</p>
+            <p className="at-home-render-note">Selected LED stars gently twinkle independently; printed stars stay visible when the lights are off. This interactive model illustrates the intended appearance, not calibrated brightness or measured frame construction.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">
@@ -1729,29 +1711,14 @@ export function ExperiencePage() {
               <div className="at-frame-catalog-summary">
                 <span className="at-kicker">RECOMMENDED FRAME SIZE</span>
                 <strong>{frameLabel}</strong>
-                <small>{frameMatchesRecommendation?'Best available size for this composition.':'Review this legacy frame before ordering.'} {frameVariant?.label??''}</small>
-                <small>Exact trim and finish are recorded with your order. More sizes are not yet available.</small>
+                <small>{design.framePresetId==='11x14'?'11:14 portrait aspect ratio':frameAspect.toFixed(3)+':1 aspect ratio'} · {frameMatchesRecommendation?'Best available size':'Review this legacy size'}</small>
+                <small>Whole photo preserves the image with dark print margins if needed. Fill frame crops without stretching.</small>
                 <div className="at-fit-list">{photoFits.map(item=><button key={item.id} type="button" aria-pressed={photoFit===item.id}
                   disabled={orderBusy||saveBusy} className={photoFit===item.id?'is-selected':''} onClick={()=>setPhotoFit(item.id)}>{item.label}</button>)}</div>
                 <small>Changing fit updates the visible stars and LED selection. Review before saving.</small>
               </div>
-              <fieldset className="at-home-choice at-home-room">
-                <legend><span>OPTIONAL</span> Choose your room</legend>
-                <div className="at-home-choice-list at-room-modes">
-                  <button type="button" aria-pressed={roomMode==='own'} onClick={()=>setRoomMode('own')}>See it in your room</button>
-                  <button type="button" aria-pressed={roomMode==='sample'} onClick={()=>setRoomMode('sample')}>Sample rooms</button>
-                  <button type="button" aria-pressed={roomMode==='none'} onClick={()=>setRoomMode('none')}>Studio photograph</button>
-                  <button type="button" aria-pressed={roomMode==='flat'} onClick={()=>setRoomMode('flat')}>Flat frame proof</button>
-                </div>
-                {roomMode==='sample'&&<div className="at-home-choice-list">{ROOM_OPTIONS.map(choice=>
-                  <button type="button" key={choice.id} aria-pressed={room===choice.id}
-                    onClick={()=>setRoom(choice.id)}>
-                    <span aria-hidden="true">{choice.symbol}</span>
-                    {choice.label}
-                  </button>)}</div>}
-              </fieldset>
               <fieldset className="at-home-choice at-home-finish" aria-label="Choose your frame finish">
-                <legend><span>02</span> Choose your frame finish</legend>
+                <legend>Choose your frame finish</legend>
                 <div className="at-home-wood-options">{WOOD_OPTIONS.filter(choice=>choice.id!=='oak'||finish==='oak').map(choice=>
                   <button type="button" key={choice.id} aria-pressed={finish===choice.id}
                     disabled={orderBusy||saveBusy}
@@ -1764,7 +1731,7 @@ export function ExperiencePage() {
                       choice.id==='ebony'?'3.5″ deep':'Legacy design'}</span>
                   </button>)}</div>
                 <small>The selected finish is saved with your design. Select the same
-                  finish when ordering on Etsy. Room scenes are illustrative.</small>
+                  finish and size when ordering on Etsy.</small>
               </fieldset>
               <button type="button" className="at-home-back"
                 onClick={()=>{setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
