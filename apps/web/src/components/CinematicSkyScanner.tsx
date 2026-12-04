@@ -14,7 +14,7 @@ export function CinematicSkyScanner({photoUrl,phase}:{photoUrl:string;phase:Work
   return <div className="at-sky-scanner" data-phase={phase}>
     <div className="at-scanner-intro">
       <span className="at-kicker">CHAPTER 01 / PHOTOGRAPH ANALYSIS</span>
-      <h2>Detecting the <em>horizon.</em></h2>
+      <h2 aria-label="Detecting the horizon">Detecting the <em>horizon.</em></h2>
       <p>Finding where your photograph meets the sky.</p>
     </div>
     <div className="at-scanner-stage">

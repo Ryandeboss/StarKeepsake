@@ -50,6 +50,7 @@ import './PremiumPolishStudio.css'
 import './CinematicShowroom.css'
 import { CinematicSkyScanner } from '../components/CinematicSkyScanner'
 import './CinematicSkyScanner.css'
+import './FinalStudioPolish.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -140,10 +141,9 @@ const photoFits: readonly {id:AbovePhotoFitMode;label:string}[]=[
   {id:'top-crop',label:'Favor lower edge'},
   {id:'bottom-crop',label:'Favor upper edge'},
 ]
-const calculationWords = ['Finding your place','Reconstructing that night','Positioning real stars','Opening your observatory']
-function WizardLoader({progress}: {progress:number}) {
-  const labels=calculationWords
-  const index=Math.min(3,Math.floor(progress/24))
+const shortChapterLabels=['Photo','Horizon','Moment','Sky','Keepsake'] as const
+type AstronomyPhase='moment'|'stars'
+function WizardLoader({phase}: {phase:AstronomyPhase}) {
   return <div className="at-loader" role="status" aria-live="polite">
     <div className="at-loading-sky" aria-hidden="true">
       <span className="at-loading-core">✦</span>
@@ -154,10 +154,9 @@ function WizardLoader({progress}: {progress:number}) {
     </div>
     <span className="at-kicker">STARKEEP SAKE / THE NIGHT ATELIER</span>
     <h2>Returning to your night.</h2>
-    <p>{labels[index]}…</p>
-    <div className="at-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-      aria-valuenow={Math.round(progress)} aria-label="Illustrative loading progress">
-      <span style={{width:`${progress}%`}}/>
+    <p>{phase==='moment'?'Resolving your location and local time…':'Calculating the stars above your chosen moment…'}</p>
+    <div className="at-scanner-track" role="progressbar" aria-label="Calculating your night sky">
+      <span aria-hidden="true"/>
     </div>
     <small>Calculating stars using your chosen location and local time.</small>
   </div>
@@ -202,7 +201,7 @@ export function ExperiencePage() {
   const [detectorError,setDetectorError]=useState('')
   const [detectionPhase,setDetectionPhase]=useState<WorkshopDetectionPhase>('preparing')
   const [showMask,setShowMask]=useState(true)
-  const [progress,setProgress]=useState(5)
+  const [astronomyPhase,setAstronomyPhase]=useState<AstronomyPhase>('moment')
   const [placement,setPlacement]=useState<Placement>('within')
   const [cutoutUrl,setCutoutUrl]=useState('')
   const [savedAlpha,setSavedAlpha]=useState<Uint8ClampedArray|null>(null)
@@ -559,12 +558,6 @@ export function ExperiencePage() {
     }
   }
 
-  useEffect(()=>{
-    if(stage!=='calculating')return
-    const timer=window.setInterval(()=>setProgress(n=>Math.min(91,n+Math.max(.6,(93-n)*.12))),190)
-    return ()=>window.clearInterval(timer)
-  },[stage])
-
   async function runDetection(url:string) {
     const version=++detectionVersion.current
     setStage('detecting')
@@ -617,6 +610,8 @@ export function ExperiencePage() {
     }
     detectionVersion.current++
     astronomyVersion.current++
+    lookupVersion.current++
+    setIsSearching(false)
     detectionOnDecode.current=true
     if(photoObject.current)URL.revokeObjectURL(photoObject.current)
     if(overlayObject.current)URL.revokeObjectURL(overlayObject.current)
@@ -850,7 +845,7 @@ export function ExperiencePage() {
     if(!selected){setError('Choose your location from the search results before continuing.');return}
     const version=++astronomyVersion.current
     setError('')
-    setProgress(7)
+    setAstronomyPhase('moment')
     setStage('calculating')
     try{
       const moment=isOfflineCity(selected)||isSampleLocation(selected)
@@ -858,6 +853,7 @@ export function ExperiencePage() {
         : await resolveMoment({date,time:unknownTime?null:time,
           exactTimeUnknown:unknownTime,locationQuery:query,location:selected})
       if(version!==astronomyVersion.current)return
+      setAstronomyPhase('stars')
       const calculated=await generateAstronomy(moment,design.skySettings,
         design.framePresetId,design.photoAspectRatio)
       if(version!==astronomyVersion.current)return
@@ -871,7 +867,6 @@ export function ExperiencePage() {
       setCustomizingLights(false)
       setPhysicalMessage('')
       setPhysicalRestoreId(0)
-      setProgress(100)
       startStarReveal()
       setStage('preview')
     }catch(cause){
@@ -1105,7 +1100,8 @@ export function ExperiencePage() {
     <p>Opening your private work in this browser…</p>
   </div>
 
-  return <div className="at-shell">
+  return <div className="at-shell" inert={stage==='refine'&&Boolean(photo)}>
+    <a className="at-skip-content" href="#at-workshop-main">Skip to workshop content</a>
     <div className="at-aurora" aria-hidden="true"/>
     <header className="at-header">
       <button type="button" className="at-wordmark" onClick={()=>goToChapter(0)} aria-label="StarKeepsake home">
@@ -1121,11 +1117,11 @@ export function ExperiencePage() {
           aria-label={`Chapter ${index+1}: ${item.label}`}
           title={`Go to chapter ${index+1}: ${item.label.toLowerCase()}`}
           onClick={()=>goToChapter(index as ChapterIndex)}>
-          <span>{index<atIndex?'✓':String(index+1).padStart(2,'0')}</span><b>{item.label}</b>
+          <span>{index<atIndex?'✓':String(index+1).padStart(2,'0')}</span><b className="at-step-full">{item.label}</b><b className="at-step-short" aria-hidden="true">{shortChapterLabels[index]}</b>
         </button>)}
       </nav>
     </header>
-    <main className="at-main" ref={mainRef} data-workshop-stage={stage}>
+    <main id="at-workshop-main" tabIndex={-1} className="at-main" ref={mainRef} data-workshop-stage={stage}>
       {draftNotice&&<div className="at-local-draft-info" role="status">
         <span>✓ {draftNotice}</span>
         <button type="button" onClick={()=>setDraftNotice('')} aria-label="Dismiss local draft notice">×</button>
@@ -1186,7 +1182,7 @@ export function ExperiencePage() {
         onDragLeave={()=>setDragging(false)} onDrop={event=>{if(stage==='detecting')onDrop(event)}}>
         {stage==='detecting'
           ?<CinematicSkyScanner photoUrl={photoUrl} phase={detectionPhase}/>
-          :<WizardLoader progress={progress}/>}
+          :<WizardLoader phase={astronomyPhase}/>}
         {stage==='detecting'&&<div className="at-loading-change">
           <button type="button" className="at-outline" onClick={openPhotoReplacement}>
             ⇄ Replace this photo now
@@ -1311,8 +1307,8 @@ export function ExperiencePage() {
                   aria-describedby="at-location-instructions"
                   aria-controls={candidates.length>0?'at-location-results':undefined}
                   aria-expanded={candidates.length>0}
-                  onChange={event=>{lookupVersion.current++;setQuery(event.target.value);
-                    setCandidates([]);setSelected(null)}}
+                  onChange={event=>{lookupVersion.current++;setIsSearching(false);setQuery(event.target.value);
+                    setCandidates([]);setSelected(null);setError('')}}
                   onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();void findPlace()}}}/>
                 <button type="button" onClick={()=>void findPlace()} disabled={isSearching}>
                   <span className="at-search-button-content">
@@ -1425,7 +1421,7 @@ export function ExperiencePage() {
                     <input type="range" min="20" max="70" value={skyPercent}
                       onChange={e=>setSkyPercent(Number(e.target.value))}/></label>
                   <div className="at-fit-list">{photoFits.map(item=><button
-                    key={item.id} type="button" className={photoFit===item.id?'is-selected':''}
+                    key={item.id} type="button" aria-pressed={photoFit===item.id} className={photoFit===item.id?'is-selected':''}
                     onClick={()=>setPhotoFit(item.id)}>{item.label}</button>)}</div>
                 </div>
               </details>}

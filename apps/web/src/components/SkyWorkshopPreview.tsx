@@ -59,7 +59,6 @@ export function SkyWorkshopPreview({
   showPerspectiveGuide, showroom, lightsOn, finish,
   onPerspectiveInteract, onHeading, onPitch,
 }: Props) {
-  const [tilt,setTilt]=useState({x:0,y:0})
   const drag = useRef<{ x:number; y:number; heading:number; pitch:number } | null>(null)
   const [hoveredHip, setHoveredHip] = useState<number | null>(null)
   const [focusedHip, setFocusedHip] = useState<number | null>(null)
@@ -200,17 +199,24 @@ export function SkyWorkshopPreview({
     </div>
     <div className="skw-frame-rail"
       onPointerMove={event=>{
-        if(!showroom||event.pointerType==='touch')return
+        if(!showroom||editingPhysicalStars||event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
         const rect=event.currentTarget.getBoundingClientRect()
+        if(!rect.width||!rect.height)return
         const dx=(event.clientX-rect.left)/rect.width-.5
         const dy=(event.clientY-rect.top)/rect.height-.5
-        // A wall-mounted frame should move barely at all; just enough to
-        // reveal its depth and glass surface under a pointer.
-        setTilt({x:-dy*2.4,y:dx*3.2})
+        // Presentation-only style updates avoid rerendering the star SVG
+        // on every mouse move. Projection and edit hit targets stay fixed.
+        event.currentTarget.style.setProperty('--skw-tilt-x',(-dy*2.4).toFixed(2)+'deg')
+        event.currentTarget.style.setProperty('--skw-tilt-y',(dx*3.2).toFixed(2)+'deg')
       }}
-      onPointerLeave={()=>setTilt({x:0,y:0})}
-      style={{'--skw-tilt-x':`${tilt.x.toFixed(2)}deg`,
-        '--skw-tilt-y':`${tilt.y.toFixed(2)}deg`} as CSSProperties}>
+      onPointerLeave={event=>{
+        event.currentTarget.style.removeProperty('--skw-tilt-x')
+        event.currentTarget.style.removeProperty('--skw-tilt-y')
+      }}
+      onPointerCancel={event=>{
+        event.currentTarget.style.removeProperty('--skw-tilt-x')
+        event.currentTarget.style.removeProperty('--skw-tilt-y')
+      }}>
       <div className="skw-frame" style={{
         width:`min(100%, ${Math.max(155,Math.min(600,560*artworkAspect))}px, calc(80vh * ${artworkAspect}))`
       }}>

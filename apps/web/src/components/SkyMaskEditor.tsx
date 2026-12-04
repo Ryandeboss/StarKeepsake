@@ -738,6 +738,20 @@ export function SkyMaskEditor({
   return createPortal(<div className="sky-mask-backdrop sky-mask-guided" onPointerDown={event=>event.stopPropagation()}>
     <section role="dialog" aria-modal="true" aria-label="Photo polishing studio" className="sky-mask-dialog"
       onKeyDown={event=>{
+        if(event.key==='Tab'){
+          const focusable=Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])'
+          )).filter(node=>node.tabIndex>=0&&node.getClientRects().length>0&&!node.closest('[hidden],[inert]')&&window.getComputedStyle(node).visibility!=='hidden')
+          const first=focusable[0],last=focusable[focusable.length-1]
+          if(first&&last){
+            const current=document.activeElement
+            if(event.shiftKey&&(current===first||!focusable.includes(current as HTMLElement))){
+              event.preventDefault();last.focus()
+            }else if(!event.shiftKey&&(current===last||!focusable.includes(current as HTMLElement))){
+              event.preventDefault();first.focus()
+            }
+          }else event.preventDefault()
+        }
         if(event.key==='Escape'){
           event.preventDefault();event.stopPropagation()
           if(showRelight)setShowRelight(false)
