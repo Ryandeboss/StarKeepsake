@@ -754,3 +754,21 @@ test('cinematic showroom is scoped to the primary preview and retains physical a
   assert.doesNotMatch(css,/\.hsh-projected-art\s*\{|\.skw-artwork\s*\{|\.skw-catalog-stars\s*\{|\.at-home-star-edit-preview\s*\{/)
   assert.match(studio,/onClick=\{\(\)=>void buildOrderPacket\(\)\}/)
 })
+
+test('cinematic sky analysis reports real detector stages and only reveals a completed positive mask',()=>{
+  const detector=file('../src/skyBlend.ts')
+  const scan=file('../src/components/CinematicSkyScanner.tsx')
+  const css=file('../src/pages/CinematicSkyScanner.css')
+  const processing=detector.split('export async function detectWorkshopSky')[1].split('export async function detectWorkshopSubjects')[0]
+  assert.match(processing,/onPhase\?\.\('model'\)\s+const model = await loadModel\(\)\s+onPhase\?\.\('detecting'\)\s+const segmentation = await model.segment\(canvas\)\s+onPhase\?\.\('finishing'\)/)
+  assert.match(studio,/detectWorkshopSky\(url,phase=>\{\s*if\(version===detectionVersion.current\)setDetectionPhase\(phase\)/)
+  assert.match(studio,/if\(stage!=='calculating'\)return\s*const timer=window.setInterval/)
+  assert.match(studio,/<CinematicSkyScanner photoUrl=\{photoUrl\} phase=\{detectionPhase\}/)
+  assert.match(studio,/showMask&&overlayUrl&&detected&&detected.skyPercent>=3\?'at-detection-reveal':''/)
+  assert.match(scan,/aria-current=\{i===index\?'step':undefined\}/)
+  assert.match(scan,/role="progressbar" aria-label="Analyzing photograph"/)
+  assert.doesNotMatch(scan,/setTimeout|setInterval|aria-valuenow/)
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/)
+  assert.match(css,/@keyframes at-real-mask-reveal/)
+  assert.match(studio,/onClick=\{openPhotoReplacement\}/)
+})

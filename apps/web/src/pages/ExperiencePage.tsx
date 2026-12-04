@@ -14,7 +14,7 @@ import { chapterDestination } from '../workshopNavigation'
 import { clearLocalWorkshopDraft, readLocalWorkshopDraft, resumedDraftStage, writeLocalWorkshopDraft } from '../localWorkshopDraft'
 import type { LocalWorkshopDraft } from '../localWorkshopDraft'
 import type { ChapterIndex } from '../workshopNavigation'
-import type { WorkshopDetection } from '../skyBlend'
+import type { WorkshopDetection, WorkshopDetectionPhase } from '../skyBlend'
 import { FULL_PHOTO_CROP } from '../photoCrop'
 import { INITIAL_DESIGN_SPEC, getFrameLayout, toRect } from '../designSpec'
 import type { DesignSpec } from '../designSpec'
@@ -48,6 +48,8 @@ import './ChapterMotion.css'
 import './StudioInteractions.css'
 import './PremiumPolishStudio.css'
 import './CinematicShowroom.css'
+import { CinematicSkyScanner } from '../components/CinematicSkyScanner'
+import './CinematicSkyScanner.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -138,12 +140,9 @@ const photoFits: readonly {id:AbovePhotoFitMode;label:string}[]=[
   {id:'top-crop',label:'Favor lower edge'},
   {id:'bottom-crop',label:'Favor upper edge'},
 ]
-const introWords = {
-  detecting:['Preparing your photograph','Finding its open sky','Tracing the horizon','Finishing your preview'],
-  calculating:['Finding your place','Reconstructing that night','Positioning real stars','Opening your observatory'],
-}
-function WizardLoader({kind,progress}: {kind:'detecting'|'calculating';progress:number}) {
-  const labels=introWords[kind]
+const calculationWords = ['Finding your place','Reconstructing that night','Positioning real stars','Opening your observatory']
+function WizardLoader({progress}: {progress:number}) {
+  const labels=calculationWords
   const index=Math.min(3,Math.floor(progress/24))
   return <div className="at-loader" role="status" aria-live="polite">
     <div className="at-loading-sky" aria-hidden="true">
@@ -154,15 +153,13 @@ function WizardLoader({kind,progress}: {kind:'detecting'|'calculating';progress:
       <span className="at-loading-sky-spark">✧</span>
     </div>
     <span className="at-kicker">STARKEEP SAKE / THE NIGHT ATELIER</span>
-    <h2>{kind==='detecting' ? 'Detecting the horizon…' : 'Returning to your night.'}</h2>
+    <h2>Returning to your night.</h2>
     <p>{labels[index]}…</p>
     <div className="at-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
       aria-valuenow={Math.round(progress)} aria-label="Illustrative loading progress">
       <span style={{width:`${progress}%`}}/>
     </div>
-    <small>{kind==='detecting'
-      ? 'Finding open sky and checking the photograph’s lighting. This runs on your device.'
-      : 'Calculating stars using your chosen location and local time.'}</small>
+    <small>Calculating stars using your chosen location and local time.</small>
   </div>
 }
 
@@ -203,6 +200,7 @@ export function ExperiencePage() {
   const [detected,setDetected]=useState<WorkshopDetection|null>(null)
   const [overlayUrl,setOverlayUrl]=useState('')
   const [detectorError,setDetectorError]=useState('')
+  const [detectionPhase,setDetectionPhase]=useState<WorkshopDetectionPhase>('preparing')
   const [showMask,setShowMask]=useState(true)
   const [progress,setProgress]=useState(5)
   const [placement,setPlacement]=useState<Placement>('within')
@@ -562,7 +560,7 @@ export function ExperiencePage() {
   }
 
   useEffect(()=>{
-    if(stage!=='detecting'&&stage!=='calculating')return
+    if(stage!=='calculating')return
     const timer=window.setInterval(()=>setProgress(n=>Math.min(91,n+Math.max(.6,(93-n)*.12))),190)
     return ()=>window.clearInterval(timer)
   },[stage])
@@ -570,7 +568,7 @@ export function ExperiencePage() {
   async function runDetection(url:string) {
     const version=++detectionVersion.current
     setStage('detecting')
-    setProgress(7)
+    setDetectionPhase('preparing')
     setDetected(null)
     setDetectorError('')
     setError('')
@@ -578,7 +576,9 @@ export function ExperiencePage() {
     overlayObject.current=''
     setOverlayUrl('')
     try {
-      const result=await detectWorkshopSky(url)
+      const result=await detectWorkshopSky(url,phase=>{
+        if(version===detectionVersion.current)setDetectionPhase(phase)
+      })
       if(version!==detectionVersion.current)return
       const maskUrl=URL.createObjectURL(result.overlay)
       overlayObject.current=maskUrl
@@ -586,7 +586,6 @@ export function ExperiencePage() {
       setDetected(result)
       // Suggest only; the customer's explicit selection still overrides this.
       setPlacement(recommendedSkyPlacement(result.skyPercent))
-      setProgress(100)
       setStage('choice')
     } catch(cause) {
       if(version!==detectionVersion.current)return
@@ -1185,7 +1184,9 @@ export function ExperiencePage() {
       {(stage==='detecting'||stage==='calculating')&&<section className={`at-quiet-stage at-appear ${dragging?'is-dragging':''}`}
         onDragOver={event=>{if(stage==='detecting'){event.preventDefault();setDragging(true)}}}
         onDragLeave={()=>setDragging(false)} onDrop={event=>{if(stage==='detecting')onDrop(event)}}>
-        <WizardLoader kind={stage} progress={progress}/>
+        {stage==='detecting'
+          ?<CinematicSkyScanner photoUrl={photoUrl} phase={detectionPhase}/>
+          :<WizardLoader progress={progress}/>}
         {stage==='detecting'&&<div className="at-loading-change">
           <button type="button" className="at-outline" onClick={openPhotoReplacement}>
             ⇄ Replace this photo now
@@ -1210,7 +1211,11 @@ export function ExperiencePage() {
                 :savedDesign&&!detected?'SAVED COMPOSITION'
                 :'NO CLEAR SKY DETECTED'}</span></div>
             <div className="at-detection-image" data-chapter-photo="memory">
-              {photoUrl&&<img src={showMask&&overlayUrl?overlayUrl:photoUrl}
+              {photoUrl&&showMask&&overlayUrl&&detected&&detected.skyPercent>=3&&
+                <img className="at-detection-reveal-base" src={photoUrl} alt="" aria-hidden="true"/>}
+              {photoUrl&&<img key={showMask&&overlayUrl?overlayUrl:photoUrl}
+                className={showMask&&overlayUrl&&detected&&detected.skyPercent>=3?'at-detection-reveal':''}
+                src={showMask&&overlayUrl?overlayUrl:photoUrl}
                 alt={showMask&&overlayUrl?'Cyan overlay shows the sky the AI found in your photograph':'Your original photograph'}/>}
               {detected&&detected.skyPercent>=3&&showMask&&<div className="at-mask-key"><i/> Blue marks the sky we found</div>}
             </div>

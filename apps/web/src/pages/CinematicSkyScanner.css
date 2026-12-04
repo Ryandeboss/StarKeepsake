@@ -1,0 +1,69 @@
+/* Phase 8: a bounded photographic scanning surface. The beam is decorative;
+ * no scan line represents partial model results. Existing photo pixels,
+ * segmentation and placement decisions remain unchanged. */
+.at-shell .at-sky-scanner{
+ width:min(100%,760px);display:grid;gap:16px;justify-items:center;
+ text-align:center;color:var(--studio-ivory);
+}
+.at-shell .at-scanner-intro{display:grid;gap:7px;justify-items:center}
+.at-shell .at-scanner-intro .at-kicker{margin:0}
+.at-shell .at-scanner-intro h2{font:600 clamp(34px,5vw,59px)/1.02 var(--studio-display);letter-spacing:-.035em;margin:0}
+.at-shell .at-scanner-intro h2 em{color:var(--studio-gold)}
+.at-shell .at-scanner-intro p{font:500 14px/1.5 var(--studio-sans);color:var(--studio-muted);margin:0}
+.at-shell .at-scanner-stage{
+ width:100%;box-sizing:border-box;min-width:0;display:grid;place-items:center;
+ padding:clamp(9px,2vw,18px);background:radial-gradient(ellipse at 50% 40%,#263b4a,#0a1420 75%);
+ border:1px solid #425562;border-radius:19px;box-shadow:0 18px 56px #0005;
+}
+.at-shell .at-scanner-image{position:relative;display:inline-block;max-width:100%;overflow:hidden;border-radius:7px;line-height:0}
+.at-shell .at-scanner-image>img{display:block;width:auto;height:auto;max-width:100%;max-height:min(46dvh,400px);object-fit:contain}
+.at-shell .at-scanner-visual{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.at-shell .at-scanner-grid{
+ position:absolute;inset:0;
+ background-image:linear-gradient(#bdeaff16 1px,transparent 1px),linear-gradient(90deg,#bdeaff16 1px,transparent 1px);
+ background-size:28px 28px;opacity:.55;
+}
+.at-shell .at-scanner-beam{
+ position:absolute;left:0;right:0;top:0;height:2px;background:#c3f7ff;
+ box-shadow:0 0 12px 3px #68d9ff99,0 13px 36px 13px #65d5ff35;
+ animation:at-photo-scan 2.5s ease-in-out infinite alternate;
+}
+.at-shell .at-scanner-beam::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(0deg,#65d5ff36,transparent)}
+.at-shell .at-scanner-corner{position:absolute;width:20px;height:20px;border:solid #d9f4f5;border-width:0;opacity:.9}
+.at-shell .at-scanner-tl{top:7px;left:7px;border-top-width:2px;border-left-width:2px}
+.at-shell .at-scanner-tr{top:7px;right:7px;border-top-width:2px;border-right-width:2px}
+.at-shell .at-scanner-bl{bottom:7px;left:7px;border-bottom-width:2px;border-left-width:2px}
+.at-shell .at-scanner-br{bottom:7px;right:7px;border-bottom-width:2px;border-right-width:2px}
+.at-shell .at-scanner-fallback{min-height:150px;display:grid;place-items:center;font-size:48px;color:var(--studio-gold)}
+.at-shell .at-scanner-progress{width:100%;display:grid;gap:9px;justify-items:center}
+.at-shell .at-scanner-steps{width:100%;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.at-shell .at-scanner-steps li{display:grid;gap:7px;justify-items:center;align-content:start;min-width:0;padding:9px 3px;border:1px solid #334653;border-radius:10px;background:#111d29;color:var(--studio-muted)}
+.at-shell .at-scanner-steps li>span{display:grid;place-items:center;width:28px;height:28px;border:1px solid #526774;border-radius:50%;font:650 11px var(--studio-sans)}
+.at-shell .at-scanner-steps li>strong{font:650 12px/1.3 var(--studio-sans);overflow-wrap:anywhere}
+.at-shell .at-scanner-steps li[aria-current=step]{border-color:#dcc199;background:#25313b;color:var(--studio-gold-light)}
+.at-shell .at-scanner-steps li[aria-current=step]>span{background:var(--studio-gold);color:var(--studio-ink);border-color:var(--studio-gold);box-shadow:0 0 12px #dcc19940}
+.at-shell .at-scanner-steps li[data-complete=true]>span{color:#c2dfca;border-color:#7ea692}
+.at-shell .at-scanner-status{margin:2px 0 0;color:var(--studio-ivory);font:600 14px/1.5 var(--studio-sans)}
+.at-shell .at-scanner-track{width:min(100%,360px);height:3px;overflow:hidden;background:#334653;border-radius:99px}
+.at-shell .at-scanner-track>span{display:block;height:100%;width:35%;background:linear-gradient(90deg,transparent,var(--studio-gold-light),transparent);animation:at-scanner-indeterminate 1.8s ease-in-out infinite}
+.at-shell .at-scanner-progress small{font:500 12px/1.5 var(--studio-sans);color:var(--studio-muted);max-width:620px}
+@keyframes at-photo-scan{from{top:4%}to{top:96%}}
+@keyframes at-scanner-indeterminate{from{transform:translateX(-100%)}to{transform:translateX(386%)}}
+/* Reveal the ACTUAL completed cyan composite over the original photograph.
+ * The existing image defines layout and fit; the base is decorative only. */
+.at-shell .at-detection-image .at-detection-reveal-base{position:absolute;inset:0;pointer-events:none}
+.at-shell .at-detection-image .at-detection-reveal{position:relative;animation:at-real-mask-reveal .8s ease-out both}
+.at-shell .at-detection-image .at-mask-key{z-index:2}
+@keyframes at-real-mask-reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@media(max-width:600px){
+ .at-shell .at-sky-scanner{gap:12px}
+ .at-shell .at-scanner-image>img{max-height:min(42dvh,330px)}
+ .at-shell .at-scanner-steps{gap:4px}
+ .at-shell .at-scanner-steps li{padding:8px 3px}
+ .at-shell .at-scanner-steps li>strong{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .at-shell .at-scanner-beam,.at-shell .at-scanner-track>span,.at-shell .at-detection-image .at-detection-reveal{animation:none}
+ .at-shell .at-scanner-beam{top:50%;opacity:.5}
+ .at-shell .at-scanner-track>span{width:100%;background:#dcc19980}
+}

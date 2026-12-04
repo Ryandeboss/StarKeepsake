@@ -187,7 +187,10 @@ export type WorkshopDetection = {
   lightingEstimate?:'likely-daylight'|'uncertain'
   overlay: Blob
 }
-export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetection> {
+export type WorkshopDetectionPhase = 'preparing'|'model'|'detecting'|'finishing'
+
+export async function detectWorkshopSky(photoUrl: string, onPhase?: (phase: WorkshopDetectionPhase) => void): Promise<WorkshopDetection> {
+  onPhase?.('preparing')
   const image = await loadImage(photoUrl)
   const factor = Math.min(1, 1100 / Math.max(image.naturalWidth, image.naturalHeight))
   const canvas = document.createElement('canvas')
@@ -196,7 +199,11 @@ export async function detectWorkshopSky(photoUrl: string): Promise<WorkshopDetec
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('This browser could not inspect your photograph.')
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const segmentation = await (await loadModel()).segment(canvas)
+  onPhase?.('model')
+  const model = await loadModel()
+  onPhase?.('detecting')
+  const segmentation = await model.segment(canvas)
+  onPhase?.('finishing')
   const color = segmentation.legend.sky
   const alpha = new Uint8ClampedArray(canvas.width * canvas.height)
   alpha.fill(255)
