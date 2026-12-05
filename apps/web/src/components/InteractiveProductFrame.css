@@ -86,3 +86,30 @@
  .at-shell .skp-object{transition:none}
  .at-shell .skw-product-led{animation:none;opacity:.88}
 }
+
+/* Supplier-profile geometry: separate real artwork opening and optional mat.
+ * Mitered rails follow the supplier's published face width; procedural finish
+ * remains an approximation, not a texture photograph of the actual SKU. */
+.at-shell .skp-product{--wood-base:#563f31;--wood-light:#97795c;--wood-dark:#30241d;--edge:#8f7258}
+.at-shell .skp-product[data-finish=white]{--wood-base:#e3e0d8;--wood-light:#f7f6f1;--wood-dark:#aaa9a3;--edge:#d4d0c9;--material-texture:url('/showroom/frame-fine-grain.svg')}
+.at-shell .skp-stage{background:radial-gradient(ellipse at 45% 25%,#666561 0%,#383e43 43%,#171e25 85%)}
+.at-shell .skp-object{--frame-width:min(100%,440px,calc(470px * var(--outer-aspect)));--body-depth:clamp(12px,calc(min(100cqw,440px,470px * var(--outer-aspect)) * var(--depth-ratio)),160px);--rim:calc(var(--face-ratio) * 100%);--mat-padding:calc(var(--mat-ratio) * 100%);aspect-ratio:var(--outer-aspect)}
+.at-shell .skp-front{box-sizing:border-box;width:100%;height:100%;padding:0;border:0;background:none;box-shadow:0 0 1px #111}
+.at-shell .skp-mat{position:absolute;inset:0;box-sizing:border-box;padding:calc(var(--rim) + var(--mat-padding));background:var(--mat-color)}
+.at-shell .skp-mat[data-mat=none]{background:var(--wood-base)}
+.at-shell .skp-mat[data-mat=double] .skp-insert{outline:3px solid var(--inner-mat);outline-offset:0}
+.at-shell .skp-mat[data-mat=single] .skp-insert{outline:1px solid #c7bca8}
+.at-shell .skp-insert{height:100%;width:100%;aspect-ratio:var(--art-aspect)}
+.at-shell .skp-moulding{position:absolute;inset:0;pointer-events:none;background-color:var(--wood-base);background-image:linear-gradient(120deg,#ffffff15,transparent 30%,#00000035),var(--material-texture);background-size:auto,220px 180px;box-shadow:inset 0 1px 2px #ffffff40}
+.at-shell .skp-moulding-top{clip-path:polygon(0 0,100% 0,calc(100% - var(--rim)) calc(var(--rim) * var(--outer-aspect)),var(--rim) calc(var(--rim) * var(--outer-aspect)))}
+.at-shell .skp-moulding-bottom{clip-path:polygon(0 100%,100% 100%,calc(100% - var(--rim)) calc(100% - var(--rim) * var(--outer-aspect)),var(--rim) calc(100% - var(--rim) * var(--outer-aspect)));filter:brightness(.75)}
+.at-shell .skp-moulding-left{clip-path:polygon(0 0,var(--rim) calc(var(--rim) * var(--outer-aspect)),var(--rim) calc(100% - var(--rim) * var(--outer-aspect)),0 100%);filter:brightness(.88)}
+.at-shell .skp-moulding-right{clip-path:polygon(100% 0,100% 100%,calc(100% - var(--rim)) calc(100% - var(--rim) * var(--outer-aspect)),calc(100% - var(--rim)) calc(var(--rim) * var(--outer-aspect)));filter:brightness(.68)}
+.at-shell .skp-product[data-finish=walnut] .skp-moulding{background-image:linear-gradient(110deg,#ffffff08,#00000018),var(--material-texture)}
+.at-shell .skp-product[data-finish=walnut] .skp-mat{box-shadow:inset 0 0 0 1px #a8906d}
+.at-shell .skp-product[data-finish=walnut] .skp-insert{box-shadow:0 0 0 1px #8d6e4e}
+@media(max-width:680px){.at-shell .skp-object{--rim:calc(var(--face-ratio)*100%)}}
+
+/* A narrow contrasting inner lip is part of the walnut moulding, not a mat. */
+.at-shell .skp-product[data-finish=walnut] .skp-mat[data-mat=none] .skp-insert{box-shadow:0 0 0 1px #382a20,0 0 0 3px #ad987a}
+.at-shell .skp-product[data-finish=white] .skp-back{background:#d2d0c8}

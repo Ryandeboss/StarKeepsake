@@ -36,7 +36,8 @@ async function json<T>(url:string,key:string,post?:unknown):Promise<T>{
   }
   return await response.json() as T
 }
-function linkFor(part:SimplePart,materials:MaterialSnapshot|null){
+function linkFor(part:SimplePart,materials:MaterialSnapshot|null,frameUrl?:string|null){
+  if(part.key==='frame'&&frameUrl&&/^https:\/\/www\.custompictureframes\.com\/shadow-box\/[a-z0-9-]+$/.test(frameUrl))return frameUrl
   // Only a frozen variant-specific SKU is an exact match. Generic frame
   // references remain research candidates and must not be sold as verified.
   return resolveSupplierLink(supplierSkuFor(part.key,part.skuHint),supplierCandidateFor(part.key),materials?.parts)
@@ -201,8 +202,8 @@ export function SimpleStudioModule({module,adminKey,designId,simulated,
             SUPPLIER_COMPONENTS.some(c=>c.key===part.key)?<details className="simple-supplier-details">
               <summary>Suppliers</summary>
               <div className="simple-supplier-items">
-                {part.key==='shipping'&&linkFor(part,materials)&&<a href={linkFor(part,materials)!} target="_blank" rel="noopener noreferrer">1 × Carton ↗</a>}
-                {part.key==='mounting_hardware'&&linkFor(part,materials)&&<a href={linkFor(part,materials)!} target="_blank" rel="noopener noreferrer">Measure · M2.5 kit ↗</a>}
+                {part.key==='shipping'&&linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)&&<a href={linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)!} target="_blank" rel="noopener noreferrer">1 × Carton ↗</a>}
+                {part.key==='mounting_hardware'&&linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)&&<a href={linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)!} target="_blank" rel="noopener noreferrer">Measure · M2.5 kit ↗</a>}
                 {SUPPLIER_COMPONENTS.filter(c=>c.key===part.key).map(component=>{
                   const quantity=assemblyQuantity(component.quantityRule,part.quantity,starCount)
                   const link=resolveSupplierLink(component.sku,component,materials?.parts)
@@ -210,12 +211,12 @@ export function SimpleStudioModule({module,adminKey,designId,simulated,
                     {component.quantityRule==='alternative'?'Alternative':quantity===null?'Measure':quantity+' ×'} {component.product} ↗</a>:component.product}
                     <small>{component.notes}</small></div>
                 })}
-                {part.key==='harness_groups'&&linkFor(part,materials)&&<a href={linkFor(part,materials)!} target="_blank" rel="noopener noreferrer">Alternative: preassembled harness ↗</a>}
+                {part.key==='harness_groups'&&linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)&&<a href={linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)!} target="_blank" rel="noopener noreferrer">Alternative: preassembled harness ↗</a>}
                 <small>Research candidates only — validate compatibility before purchase.</small>
               </div>
-            </details>:linkFor(part,materials)?<a target="_blank" rel="noopener noreferrer"
+            </details>:linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)?<a target="_blank" rel="noopener noreferrer"
               title="Research candidate: verify price, stock and compatibility"
-              href={linkFor(part,materials)!}>{part.key==='frame'?'Verify supplier':'Supplier'} ↗</a>:
+              href={linkFor(part,materials,frozen?.plan.product.frameVariant?.supplierUrl)!}>{part.key==='frame'?'Verify supplier':'Supplier'} ↗</a>:
               <span className="simple-missing-link">Selection pending</span>}
           {part.key!=='print_pickup'&&supplierCandidateFor(part.key)&&
             <details className="simple-part-notes"><summary>Details</summary>

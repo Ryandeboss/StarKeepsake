@@ -2,12 +2,14 @@ import {useRef} from 'react'
 import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import './InteractiveProductFrame.css'
 
-type Props={finish:'walnut'|'ebony'|'oak';lightsOn:boolean;frameAspect:number;depthRatio:number;children:ReactNode}
+type Props={finish:'walnut'|'ebony'|'oak'|'white';lightsOn:boolean;frameAspect:number;depthRatio:number;children:ReactNode;openingWidthIn?:number;openingHeightIn?:number;faceIn?:number;matIn?:number;matStyle?:'none'|'single'|'double';matColor?:'ivory'|'black';innerColor?:'ivory'|'black'}
 const initial={x:-7,y:18}
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
 /** Visual model only. The complete artwork is one rigid front plane.
  * Inspection transforms never change the saved camera or print coordinates. */
-export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,children}:Props){
+export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,children,openingWidthIn=11,openingHeightIn=14,faceIn=1.25,matIn=0,matStyle='none',matColor='ivory',innerColor='black'}:Props){
+  const outerWidth=openingWidthIn+2*(faceIn+matIn)
+  const outerHeight=openingHeightIn+2*(faceIn+matIn)
   const object=useRef<HTMLDivElement>(null)
   const orientation=useRef({...initial})
   const drag=useRef<{id:number;x:number;y:number;rx:number;ry:number}|null>(null)
@@ -43,7 +45,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
     event.preventDefault()
   }
   return <div className="skp-product" data-finish={finish} data-lit={lightsOn?'true':'false'}
-    style={{'--art-aspect':frameAspect,'--depth-ratio':clamp(depthRatio,.12,.45)} as CSSProperties}>
+    style={{'--art-aspect':frameAspect,'--outer-aspect':outerWidth/outerHeight,'--depth-ratio':clamp(depthRatio,.06,.45),'--face-ratio':faceIn/outerWidth,'--mat-ratio':matIn/outerWidth,'--mat-color':matColor==='ivory'?'#e7e0d3':'#242629','--inner-mat':innerColor==='ivory'?'#e7e0d3':'#242629'} as CSSProperties}>
     <div className="skp-stage" tabIndex={0} role="group" aria-label="Inspect the keepsake frame"
       aria-description="Drag to rotate the frame. Arrow keys change the angle, Home returns to the front."
       onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={keys}>
@@ -55,7 +57,11 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         <div className="skp-side skp-bottom" aria-hidden="true"/>
         <div className="skp-back" aria-hidden="true"/>
         <div className="skp-front">
-          <div className="skp-insert">{children}<div className="skp-glass" aria-hidden="true"/></div>
+          <div className="skp-mat" data-mat={matStyle}>
+            <div className="skp-insert">{children}<div className="skp-glass" aria-hidden="true"/></div>
+          </div>
+          <div className="skp-moulding skp-moulding-top" aria-hidden="true"/><div className="skp-moulding skp-moulding-bottom" aria-hidden="true"/>
+          <div className="skp-moulding skp-moulding-left" aria-hidden="true"/><div className="skp-moulding skp-moulding-right" aria-hidden="true"/>
         </div>
       </div>
     </div>

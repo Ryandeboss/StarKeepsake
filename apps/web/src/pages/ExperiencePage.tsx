@@ -5,6 +5,9 @@ import type { LocationCandidate } from '../api'
 import { SkyMaskEditor } from '../components/SkyMaskEditor'
 import { SkyWorkshopPreview, SkyWorkshopOrientation } from '../components/SkyWorkshopPreview'
 import { InteractiveProductFrame } from '../components/InteractiveProductFrame'
+import { CustomFrameControls } from '../components/CustomFrameControls'
+import { customFrameGeometry, initialCustomFrame, recommendedOpening, supplierProfile } from '../supplierFrameProfiles'
+import type { CustomFrame } from '../supplierFrameProfiles'
 import { AssistedDesignRequest } from '../components/AssistedDesignRequest'
 import { WOOD_OPTIONS } from '../components/HomeShowroomOptions'
 import type { RoomScene } from '../components/HomeShowroomOptions'
@@ -225,6 +228,8 @@ export function ExperiencePage() {
   const [fov,setFov]=useState(105)
   const [skyPercent,setSkyPercent]=useState(38)
   const [photoFit,setPhotoFit]=useState<AbovePhotoFitMode>('fit')
+  const [customFrame,setCustomFrame]=useState<CustomFrame|null>(null)
+  const [customPhotoFit,setCustomPhotoFit]=useState<AbovePhotoFitMode>('fit')
   const [atmosphericGlow,setAtmosphericGlow]=useState(true)
   const [skyTone,setSkyTone]=useState<'natural'|'indigo'|'teal'>('natural')
   const [lightsOn,setLightsOn]=useState(true)
@@ -270,6 +275,11 @@ export function ExperiencePage() {
   // Physical-light choices depend on the FINAL perspective and visible photo.
   // Recompute on camera/crop changes; retain the unchanged digital astronomy.
   const frameAspect=design.physicalArtwork.widthMm/design.physicalArtwork.heightMm
+  const customGeometry=customFrame?customFrameGeometry(customFrame):null
+  const previewFit=customFrame?customPhotoFit:photoFit
+  const previewAspect=customGeometry?customGeometry.openingWidth/customGeometry.openingHeight:frameAspect
+  const naturalAspect=dimensions?naturalCompositionAspect(dimensions.width/dimensions.height,placement,skyPercent):frameAspect
+  const suggestedOpening=recommendedOpening(naturalAspect)
   const physicalView=useMemo(()=>design.astronomy&&dimensions
     ?makePhysicalView(design,{heading,pitch,fov,layout:placement,
       skyHeight:skyPercent,imageAspect:dimensions.width/dimensions.height,
@@ -282,6 +292,11 @@ export function ExperiencePage() {
         view:{heading,pitch,fov,layout:placement,skyHeight:skyPercent,
           imageAspect:dimensions.width/dimensions.height}}}
   },[design,physicalView,dimensions,heading,pitch,fov,placement,skyPercent])
+  const customPhysicalView=useMemo(()=>customFrame&&design.astronomy&&dimensions
+    ?makePhysicalView({...design,physicalArtwork:{...design.physicalArtwork,widthMm:customFrame.width*25.4,heightMm:customFrame.height*25.4}},
+      {heading,pitch,fov,layout:placement,skyHeight:skyPercent,imageAspect:dimensions.width/dimensions.height,maskAlpha:savedAlpha,maskDimensions:dimensions,photoFit:previewFit,frameAspect:previewAspect})
+    :null,[customFrame,design,dimensions,heading,pitch,fov,placement,skyPercent,savedAlpha,previewFit,previewAspect])
+  const customLedIds=useMemo(()=>new Set((customPhysicalView?.physicalStars??[]).map(s=>s.hipparcosId)),[customPhysicalView])
   const physicalStarIds=useMemo(()=>
     new Set((activeDesign.physicalStars??[]).map(s=>s.hipparcosId)),
     [activeDesign.physicalStars])
@@ -633,7 +648,7 @@ export function ExperiencePage() {
     setDimensions(null)
     setDetected(null)
     setPlacement('above') // No positive sky detection yet: safer initial composition.
-    setPhotoFit('fit')
+    setPhotoFit('fit');setCustomFrame(null)
     setCopied(null)
     if(copiedTimeout.current!==null)window.clearTimeout(copiedTimeout.current)
     setError('')
@@ -916,6 +931,7 @@ export function ExperiencePage() {
   })
 
   async function saveDesignNow():Promise<SavedDesignReceipt|null>{
+    if(customFrame){setSaveError('Return to the supported frame before saving an order-ready design.');return null}
     if(savedCurrent&&savedDesign)return savedDesign.receipt
     if(!photo||!design.astronomy||!design.moment.location){
       setSaveError('Finish your night sky before saving.')
@@ -961,6 +977,7 @@ export function ExperiencePage() {
   }
 
   async function buildOrderPacket():Promise<SavedDesignReceipt|null>{
+    if(customFrame){setOrderError('Custom frame configurations are preview-only until manufacturing and Etsy pricing are approved.');return null}
     if(currentOrder)return savedDesign?.receipt??null
     if(!photo)return null
     if(!isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)){
@@ -1009,6 +1026,7 @@ export function ExperiencePage() {
 
   async function simulateEtsyPurchase(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
+    if(customFrame){setSimulationError('Custom frames are not yet enabled for manufacturing.');return}
     if(simulationBusy||orderBusy||saveBusy)return
     const adminKey=simulationKey.trim()
     if(adminKey.length<32){
@@ -1512,23 +1530,27 @@ export function ExperiencePage() {
             <div className="at-showroom-feature at-product-feature" data-illumination={lightsOn?'on':'off'}>
               <div className="at-showroom-feature-header">
                 <div><span className="at-kicker">YOUR FINISHED DESIGN</span>
-                  <strong>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak (legacy)'}</strong></div>
+                  <strong>{customGeometry?customGeometry.profile.label:finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak (legacy)'}</strong></div>
                 <button type="button" className="at-showroom-light-toggle" aria-pressed={lightsOn}
                   onClick={()=>setLightsOn(value=>!value)}>
                   <span className="at-showroom-light-dot" aria-hidden="true"/>
                   {lightsOn?'Lights on':'Lights off'}
                 </button>
               </div>
-            <InteractiveProductFrame finish={finish} lightsOn={lightsOn} frameAspect={frameAspect}
-              depthRatio={(frameVariant?.depthIn??2.5)/(design.physicalArtwork.widthMm/25.4)}>
+            <InteractiveProductFrame finish={customFrame?.profile??finish} lightsOn={lightsOn} frameAspect={previewAspect}
+              depthRatio={customGeometry?customGeometry.profile.depthIn/customGeometry.outerWidth:(frameVariant?.depthIn??2.5)/(design.physicalArtwork.widthMm/25.4+2.5)}
+              openingWidthIn={customGeometry?.openingWidth??design.physicalArtwork.widthMm/25.4}
+              openingHeightIn={customGeometry?.openingHeight??design.physicalArtwork.heightMm/25.4}
+              faceIn={customGeometry?.profile.faceIn??1.25}
+              matIn={customGeometry?.mat??0} matStyle={customFrame?.mat??'none'} matColor={customFrame?.matColor??'ivory'} innerColor={customFrame?.innerColor??'black'}>
               <SkyWorkshopPreview
                 productView={true} showroom={true} lightsOn={lightsOn} finish={finish}
-                stars={physicalInspector&&physicalOnly?(activeDesign.physicalStars??[]):design.stars}
-              physicalStarIds={physicalStarIds} photoUrl={photoUrl} cutoutUrl={cutoutUrl}
+                stars={!customFrame&&physicalInspector&&physicalOnly?(activeDesign.physicalStars??[]):design.stars}
+              physicalStarIds={customFrame?customLedIds:physicalStarIds} photoUrl={photoUrl} cutoutUrl={cutoutUrl}
                 layout={placement}
-                imageAspect={dimensions?dimensions.width/dimensions.height:1} frameAspect={frameAspect}
+                imageAspect={dimensions?dimensions.width/dimensions.height:1} frameAspect={previewAspect}
                 heading={heading} pitch={pitch} fov={fov} skyHeight={skyPercent}
-                photoFit={photoFit} glow={atmosphericGlow} tone={skyTone}
+                photoFit={previewFit} glow={atmosphericGlow} tone={skyTone}
                 maskAlpha={savedAlpha} maskDimensions={dimensions}
                 showPerspectiveGuide={false}
                 onPerspectiveInteract={()=>{}}
@@ -1536,9 +1558,11 @@ export function ExperiencePage() {
             </InteractiveProductFrame>
               <div className="at-showroom-feature-caption">
                 <span>Interactive product visualization</span>
-                <span>{frameLabel} artwork · {design.framePresetId==='11x14'?'11:14':frameAspect.toFixed(3)+':1'}</span>
+                <span>{customFrame?frameSizeLabel(customFrame.width,customFrame.height):frameLabel} artwork · {previewAspect.toFixed(3)}:1</span>
               </div>
             </div>
+            {customFrame&&<div className="at-physical-count-total"><strong>✦ {customLedIds.size} preview LED stars</strong><span>Custom configuration · production not yet approved</span></div>}
+            {!customFrame&&<>
             {physicalView&&<div className="at-physical-count-total">
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 <strong>✦ {displayedPhysicalLedCount} physical LED stars</strong>
@@ -1702,22 +1726,25 @@ export function ExperiencePage() {
               <small>Projected print coordinates for this camera view, not a drill-ready plan.
                 Compare against the physical printed proof.</small>
             </section>}
+            </>}
             <p className="at-home-render-note">Selected LED stars gently twinkle independently; printed stars stay visible when the lights are off. This interactive model illustrates the intended appearance, not calibrated brightness or measured frame construction.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">
               <span className="at-kicker">MADE FROM YOUR MOMENT</span>
               <h2>Your night, <em>framed.</em></h2>
+              <CustomFrameControls value={customFrame} recommended={suggestedOpening} busy={orderBusy||saveBusy||restoreBusy||simulationBusy}
+                onStart={()=>{setCustomPhotoFit(photoFit);setCustomFrame(initialCustomFrame(naturalAspect,finish))}} onChange={setCustomFrame} onReset={()=>setCustomFrame(null)}/>
               <div className="at-frame-catalog-summary">
-                <span className="at-kicker">RECOMMENDED FRAME SIZE</span>
-                <strong>{frameLabel}</strong>
-                <small>{design.framePresetId==='11x14'?'11:14 portrait aspect ratio':frameAspect.toFixed(3)+':1 aspect ratio'} · {frameMatchesRecommendation?'Best available size':'Review this legacy size'}</small>
+                <span className="at-kicker">{customFrame?'CUSTOM ARTWORK OPENING':'RECOMMENDED FRAME SIZE'}</span>
+                <strong>{customFrame?frameSizeLabel(customFrame.width,customFrame.height):frameLabel}</strong>
+                <small>{customFrame?previewAspect.toFixed(3)+':1 aspect ratio · Preview only':(design.framePresetId==='11x14'?'11:14 portrait aspect ratio':frameAspect.toFixed(3)+':1 aspect ratio')+' · '+(frameMatchesRecommendation?'Best available size':'Review this legacy size')}</small>
                 <small>Whole photo preserves the image with dark print margins if needed. Fill frame crops without stretching.</small>
-                <div className="at-fit-list">{photoFits.map(item=><button key={item.id} type="button" aria-pressed={photoFit===item.id}
-                  disabled={orderBusy||saveBusy} className={photoFit===item.id?'is-selected':''} onClick={()=>setPhotoFit(item.id)}>{item.label}</button>)}</div>
-                <small>Changing fit updates the visible stars and LED selection. Review before saving.</small>
+                <div className="at-fit-list">{photoFits.map(item=><button key={item.id} type="button" aria-pressed={previewFit===item.id}
+                  disabled={orderBusy||saveBusy} className={previewFit===item.id?'is-selected':''} onClick={()=>customFrame?setCustomPhotoFit(item.id):setPhotoFit(item.id)}>{item.label}</button>)}</div>
+                <small>{customFrame?'Custom fit changes preview stars only.':'Changing fit updates the visible stars and LED selection. Review before saving.'}</small>
               </div>
-              <fieldset className="at-home-choice at-home-finish" aria-label="Choose your frame finish">
+              {!customFrame&&<fieldset className="at-home-choice at-home-finish" aria-label="Choose your frame finish">
                 <legend>Choose your frame finish</legend>
                 <div className="at-home-wood-options">{WOOD_OPTIONS.filter(choice=>choice.id!=='oak'||finish==='oak').map(choice=>
                   <button type="button" key={choice.id} aria-pressed={finish===choice.id}
@@ -1727,18 +1754,18 @@ export function ExperiencePage() {
                     <span className="at-finish-check" aria-hidden="true">✓</span>
                     <strong>{choice.id==='walnut'?'Two-tone walnut':
                       choice.id==='ebony'?'Matte black':'Natural oak (legacy)'}</strong>
-                    <span className="at-frame-option-depth">{choice.id==='walnut'?'2.5″ deep':
-                      choice.id==='ebony'?'3.5″ deep':'Legacy design'}</span>
+                    <span className="at-frame-option-depth">{choice.id==='walnut'?'2.5″ deep':choice.id==='ebony'?'3.5″ deep':'Legacy design'}</span>
+                    {choice.id!=='oak'&&<span className="at-supplier-price">{frameQuotes.find(q=>q.id===choice.id)?.mode==='catalog'?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((frameQuotes.find(q=>q.id===choice.id)?.priceCents??0)/100)+' · Keepsake estimate':'Price on Etsy'}</span>}
                   </button>)}</div>
-                <small>The selected finish is saved with your design. Select the same
-                  finish and size when ordering on Etsy.</small>
-              </fieldset>
+                <small>The selected finish is saved with your design. Select the same finish and size on Etsy. Supplier cost is quoted separately.</small>
+                {finish!=='oak'&&<a className="at-supplier-reference" href={supplierProfile(finish).url} target="_blank" rel="noopener noreferrer">View supplier profile &amp; request current quote ↗</a>}
+              </fieldset>}
               <button type="button" className="at-home-back"
-                onClick={()=>{setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
+                onClick={()=>{setCustomFrame(null);setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
                 ← Adjust my sky and perspective
               </button>
             </div>
-            <div className="at-customer-order">
+            {customFrame?<div className="at-customer-order"><strong>Custom design preview</strong><p>Custom sizes, white frames and mat options are not yet available to order. Your standard design remains intact.</p><button className="at-primary at-wide" type="button" onClick={()=>setCustomFrame(null)}>Return to orderable frame</button></div>:<div className="at-customer-order">
               <span className="at-kicker">YOUR KEEPSAKE / COMPLETE YOUR DESIGN</span>
               <div className="at-order-led-count">
                 <strong>{displayedPhysicalLedCount} physical LED stars</strong>
@@ -1900,7 +1927,7 @@ export function ExperiencePage() {
                 <small>Changing choices and saving again creates a new Design ID.
                   Anyone with the private link can reopen your design.</small>
               </details>}
-            </div>
+            </div>}
           </aside>
         </div>
       </section>}

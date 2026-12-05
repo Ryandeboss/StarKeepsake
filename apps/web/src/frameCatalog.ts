@@ -9,9 +9,10 @@ export type FrameVariant={
   purchaseStatus:'research'|'legacy'; enabled:boolean;
 }
 const researchUrl='https://www.custompictureframes.com/shadow-box-frames/sizes/11x14'
+import {supplierProfile} from './supplierFrameProfiles.ts'
 export const FRAME_VARIANTS:readonly FrameVariant[]=[
-  {id:'SK-FR-11X14-WALNUT',finish:'walnut',label:'Two-tone walnut',widthIn:11,heightIn:14,depthIn:2.5,supplierUrl:researchUrl,supplierSku:null,purchaseStatus:'research',enabled:true},
-  {id:'SK-FR-11X14-EBONY',finish:'ebony',label:'Matte black',widthIn:11,heightIn:14,depthIn:3.5,supplierUrl:researchUrl,supplierSku:null,purchaseStatus:'research',enabled:true},
+  {id:'SK-FR-11X14-WALNUT',finish:'walnut',label:'Two-tone walnut',widthIn:11,heightIn:14,depthIn:2.5,supplierUrl:supplierProfile('walnut').url,supplierSku:null,purchaseStatus:'research',enabled:true},
+  {id:'SK-FR-11X14-EBONY',finish:'ebony',label:'Matte black',widthIn:11,heightIn:14,depthIn:3.5,supplierUrl:supplierProfile('ebony').url,supplierSku:supplierProfile('ebony').sku,purchaseStatus:'research',enabled:true},
   {id:'SK-FR-11X14-OAK',finish:'oak',label:'Natural oak (legacy)',widthIn:11,heightIn:14,depthIn:null,supplierUrl:researchUrl,supplierSku:null,purchaseStatus:'legacy',enabled:false},
   ...([['8X10',8,10],['12X16',12,16],['16X20',16,20]] as const).flatMap(([size,widthIn,heightIn])=>
     (['walnut','ebony'] as const).map(finish=>({id:'SK-FR-'+size+'-'+finish.toUpperCase(),finish,label:finish==='walnut'?'Two-tone walnut':'Matte black',widthIn,heightIn,depthIn:null,supplierUrl:null,supplierSku:null,purchaseStatus:'research' as const,enabled:false}))),

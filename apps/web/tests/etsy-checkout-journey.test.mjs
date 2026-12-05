@@ -146,3 +146,5 @@ test('proportional trim mapping preserves image ratio and excludes bars from wov
   }
   assert.deepEqual(proportionalPhotoRect(2,target,'stretch'),proportionalPhotoRect(2,target,'center-crop'))
 })
+
+test('supplier frame geometry separates artwork, mat and moulding',async()=>{const {initialCustomFrame,customFrameGeometry,recommendedOpening}=await import('../src/supplierFrameProfiles.ts');const c=initialCustomFrame(1.5,'ebony');assert.deepEqual(recommendedOpening(1.5),{width:14,height:9.375});const g=customFrameGeometry({...c,width:11,height:14,mat:'single',border:.5});assert.equal(g.interiorWidth,12);assert.equal(g.interiorHeight,15);assert.equal(g.outerWidth,14.5);assert.equal(g.outerHeight,17.5);assert.equal(g.profile.priceCents,null);assert.equal(customFrameGeometry({...c,profile:'walnut',width:8,height:10}).supplierRangeOk,false)})
