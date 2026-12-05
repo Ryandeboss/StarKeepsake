@@ -1534,7 +1534,7 @@ export function ExperiencePage() {
                 <button type="button" className="at-showroom-light-toggle" aria-pressed={lightsOn}
                   onClick={()=>setLightsOn(value=>!value)}>
                   <span className="at-showroom-light-dot" aria-hidden="true"/>
-                  {lightsOn?'Lights on':'Lights off'}
+                  {lightsOn?'Night · LEDs on':'Day · LEDs off'}
                 </button>
               </div>
             <InteractiveProductFrame finish={customFrame?.profile??finish} lightsOn={lightsOn} frameAspect={previewAspect}
@@ -1727,7 +1727,7 @@ export function ExperiencePage() {
                 Compare against the physical printed proof.</small>
             </section>}
             </>}
-            <p className="at-home-render-note">Selected LED stars gently twinkle independently; printed stars stay visible when the lights are off. This interactive model illustrates the intended appearance, not calibrated brightness or measured frame construction.</p>
+            <p className="at-home-render-note">Selected LED stars gently twinkle independently; printed stars stay visible when the lights are off. The recessed glazing, print and rear structure are illustrative; actual materials, brightness and internal clearances require prototype verification.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">

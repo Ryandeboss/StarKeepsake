@@ -165,3 +165,138 @@
 .at-shell .skp-product[data-finish=walnut] .skp-moulding-right{filter:brightness(.78)}
 .at-shell .skp-product[data-finish=oak] .skp-moulding::before{filter:brightness(1.22) saturate(.8)}
 .at-shell .skp-product .skp-back{box-shadow:inset 0 0 0 1px #0004}
+
+/* Recessed shadow-box construction: real independent CSS 3D planes. The
+ * outside casing, glazing, print, and backing never share a Z plane.
+ * CSS transforms are visual only; no export or astronomy geometry changes. */
+.at-shell .skp-layered .skp-stage{
+ perspective:1050px;touch-action:none;
+ background:radial-gradient(ellipse at 46% 25%,#77736e 0%,#42494e 42%,#222b32 83%);
+}
+.at-shell .skp-layered[data-lit=true] .skp-stage{
+ background:radial-gradient(ellipse at 48% 30%,#383d42 0%,#222b34 45%,#111922 85%);
+}
+.at-shell .skp-layered .skp-object{
+ --inspect-y:25deg;
+ --frame-width:min(100cqw,420px,calc(455px * var(--outer-aspect)));
+ --unit:calc(var(--frame-width) / var(--outer-width-in));
+ --rim:calc(var(--face-in) * var(--unit));
+ --mat-padding:calc(var(--mat-in) * var(--unit));
+ --body-depth:calc(var(--depth-in) * var(--unit));
+ --glazing-front:calc(var(--glazing-front-in) * var(--unit));
+ --glazing-back:calc(var(--glazing-back-in) * var(--unit));
+ --glass-thickness:calc(var(--glass-thickness-in) * var(--unit));
+ --print-depth:calc(var(--print-in) * var(--unit));
+ --sintra-back:calc(var(--sintra-back-in) * var(--unit));
+ --sintra-thickness:calc(var(--sintra-thickness-in) * var(--unit));
+ --bevel-width:calc(var(--rim) * .17);
+ --inner-width:calc(100% - 2 * var(--rim));
+ width:var(--frame-width);aspect-ratio:var(--outer-aspect);
+ transform-style:preserve-3d;
+ transform:scale(var(--inspect-zoom,1)) rotateX(var(--inspect-x)) rotateY(var(--inspect-y));
+}
+.at-shell .skp-layered .skp-side,.at-shell .skp-layered .skp-back{backface-visibility:hidden}
+.at-shell .skp-layered .skp-left{transform:rotateY(90deg);backface-visibility:visible}
+.at-shell .skp-layered .skp-right{transform:rotateY(-90deg);backface-visibility:visible}
+.at-shell .skp-layered .skp-top{transform:rotateX(-90deg);backface-visibility:visible}
+.at-shell .skp-layered .skp-bottom{transform:rotateX(90deg);backface-visibility:visible}
+.at-shell .skp-layered .skp-back{
+ transform:translateZ(calc(-1 * var(--body-depth))) rotateY(180deg);
+ background:var(--wood-dark);padding:calc(var(--rim) * .65);box-sizing:border-box;
+}
+.at-shell .skp-layered .skp-back-board{position:absolute;inset:calc(var(--rim) * .65);background:linear-gradient(125deg,#292725,#151514);box-shadow:inset 0 0 0 1px #635e56}
+.at-shell .skp-layered .skp-back-seam{position:absolute;inset:calc(var(--rim) * .8);border:1px solid #0009;box-shadow:0 1px 1px #fff1}
+.at-shell .skp-layered .skp-inner-wall{
+ position:absolute;pointer-events:none;backface-visibility:visible;
+ background:linear-gradient(90deg,#34302a 0%,#211e1a 38%,#12100f 85%,#0b0b0b 100%);
+ box-shadow:inset 0 0 3px #0007;
+}
+.at-shell .skp-layered :is(.skp-inner-left,.skp-inner-right){top:var(--rim);bottom:var(--rim);width:var(--print-depth)}
+.at-shell .skp-layered .skp-inner-left{left:var(--rim);transform-origin:left center;transform:rotateY(90deg)}
+.at-shell .skp-layered .skp-inner-right{right:var(--rim);transform-origin:right center;transform:rotateY(-90deg);background:linear-gradient(270deg,#34302a,#191714 45%,#090909)}
+.at-shell .skp-layered :is(.skp-inner-top,.skp-inner-bottom){left:var(--rim);right:var(--rim);height:var(--print-depth)}
+.at-shell .skp-layered .skp-inner-top{top:var(--rim);transform-origin:center top;transform:rotateX(-90deg);background:linear-gradient(#534b40,#1d1915 55%,#0c0c0b)}
+.at-shell .skp-layered .skp-inner-bottom{bottom:var(--rim);transform-origin:center bottom;transform:rotateX(90deg);background:linear-gradient(0deg,#28241f,#161411 55%,#080808)}
+.at-shell .skp-layered[data-finish=ebony] .skp-inner-wall{background-color:#18191a;filter:saturate(.15)}
+.at-shell .skp-layered[data-finish=white] .skp-inner-wall{background-color:#a9a59d;filter:brightness(1.5) saturate(.2)}
+/* The rear of the print is a separate rigid black 3 mm panel. */
+.at-shell .skp-layered .skp-sintra{
+ position:absolute;inset:var(--rim);background:#101112;
+ transform:translateZ(calc(-1 * var(--sintra-back-in) * var(--unit))) rotateY(180deg);
+ backface-visibility:hidden;pointer-events:none;
+}
+.at-shell .skp-layered .skp-panel-edge,.at-shell .skp-layered .skp-acrylic-edge{position:absolute;pointer-events:none;backface-visibility:visible}
+.at-shell .skp-layered .skp-panel-edge{background:#151515;--edge-depth:var(--sintra-thickness);--edge-z:var(--print-depth)}
+.at-shell .skp-layered .skp-acrylic-edge{background:#dbe9ec24;--edge-depth:var(--glass-thickness);--edge-z:var(--glazing-front);box-shadow:inset 0 0 0 1px #d8e5e61c}
+.at-shell .skp-layered :is(.skp-panel-left,.skp-panel-right,.skp-acrylic-left,.skp-acrylic-right){top:var(--rim);bottom:var(--rim);width:var(--edge-depth)}
+.at-shell .skp-layered :is(.skp-panel-left,.skp-acrylic-left){left:var(--rim);transform-origin:left center;transform:translateZ(calc(-1 * var(--edge-z))) rotateY(90deg)}
+.at-shell .skp-layered :is(.skp-panel-right,.skp-acrylic-right){right:var(--rim);transform-origin:right center;transform:translateZ(calc(-1 * var(--edge-z))) rotateY(-90deg)}
+.at-shell .skp-layered :is(.skp-panel-top,.skp-panel-bottom,.skp-acrylic-top,.skp-acrylic-bottom){left:var(--rim);right:var(--rim);height:var(--edge-depth)}
+.at-shell .skp-layered :is(.skp-panel-top,.skp-acrylic-top){top:var(--rim);transform-origin:center top;transform:translateZ(calc(-1 * var(--edge-z))) rotateX(-90deg)}
+.at-shell .skp-layered :is(.skp-panel-bottom,.skp-acrylic-bottom){bottom:var(--rim);transform-origin:center bottom;transform:translateZ(calc(-1 * var(--edge-z))) rotateX(90deg)}
+/* Exact artwork is on the rear plane. A mat, if selected, lies in this same
+ * plane outside the artwork opening, not on top of the printed coordinates. */
+.at-shell .skp-layered .skp-mat{
+ inset:var(--rim);padding:var(--mat-padding);
+ transform:translateZ(calc(-1 * var(--print-depth)));
+ backface-visibility:hidden;box-shadow:none;
+}
+.at-shell .skp-layered .skp-mat[data-mat=none]{background:#101112}
+.at-shell .skp-layered .skp-mat[data-mat=none] .skp-insert{box-shadow:none}
+.at-shell .skp-layered .skp-insert{position:relative;box-sizing:border-box;height:100%;width:100%;aspect-ratio:var(--art-aspect);overflow:hidden}
+.at-shell .skp-layered .skp-print-sheen{position:absolute;inset:0;pointer-events:none;z-index:8;background:linear-gradient(130deg,#ffffff06,transparent 45%);box-shadow:inset 0 0 7px #0004}
+.at-shell .skp-layered .skp-acrylic{
+ position:absolute;inset:var(--rim);pointer-events:none;
+ transform:translateZ(calc(-1 * var(--glazing-front)));backface-visibility:hidden;
+ background:transparent;box-shadow:inset 0 0 0 1px #dbe9ef24;
+}
+.at-shell .skp-layered .skp-acrylic .skp-glass{
+ inset:0;box-shadow:none;z-index:auto;
+ background:linear-gradient(120deg,#ffffff00 8%,#ffffff14 14%,#ffffff03 21%,#ffffff00 36%,#ffffff00 67%,#ffffff08 77%,#ffffff00 87%);
+}
+.at-shell .skp-layered[data-lit=true] .skp-acrylic .skp-glass{opacity:.38}
+/* Mitered face rails have a small angled inner bevel, independent of the
+ * glass plane and not a colored strip on the photograph. */
+.at-shell .skp-layered .skp-moulding{--rim:calc((var(--face-in) * .83) * var(--unit));backface-visibility:hidden;filter:none}
+.at-shell .skp-layered .skp-moulding-top{filter:brightness(1.05)}
+.at-shell .skp-layered .skp-moulding-bottom{filter:brightness(.86)}
+.at-shell .skp-layered .skp-moulding-left{filter:brightness(.96)}
+.at-shell .skp-layered .skp-moulding-right{filter:brightness(.81)}
+.at-shell .skp-layered .skp-moulding::before{opacity:calc(var(--surface-opacity) * .7)}
+.at-shell .skp-layered .skp-bevel{
+ position:absolute;pointer-events:none;backface-visibility:visible;
+ background:linear-gradient(90deg,var(--wood-light),var(--wood-dark));
+ --bevel-diagonal:calc(var(--bevel-width) * 1.4142);
+}
+.at-shell .skp-layered .skp-bevel-left{
+ left:calc(var(--rim) - var(--bevel-width));top:calc(var(--rim) - var(--bevel-width));bottom:calc(var(--rim) - var(--bevel-width));width:var(--bevel-diagonal);
+ transform-origin:left center;transform:rotateY(45deg);
+ clip-path:polygon(0 0,100% calc(var(--bevel-width)),100% calc(100% - var(--bevel-width)),0 100%);
+}
+.at-shell .skp-layered .skp-bevel-right{
+ right:calc(var(--rim) - var(--bevel-width));top:calc(var(--rim) - var(--bevel-width));bottom:calc(var(--rim) - var(--bevel-width));width:var(--bevel-diagonal);
+ transform-origin:right center;transform:rotateY(-45deg);
+ background:linear-gradient(270deg,var(--wood-light),var(--wood-dark));
+ clip-path:polygon(100% 0,0 var(--bevel-width),0 calc(100% - var(--bevel-width)),100% 100%);
+}
+.at-shell .skp-layered .skp-bevel-top{
+ top:calc(var(--rim) - var(--bevel-width));left:calc(var(--rim) - var(--bevel-width));right:calc(var(--rim) - var(--bevel-width));height:var(--bevel-diagonal);
+ transform-origin:center top;transform:rotateX(-45deg);background:linear-gradient(var(--wood-light),var(--wood-dark));
+ clip-path:polygon(0 0,100% 0,calc(100% - var(--bevel-width)) 100%,var(--bevel-width) 100%);
+}
+.at-shell .skp-layered .skp-bevel-bottom{
+ bottom:calc(var(--rim) - var(--bevel-width));left:calc(var(--rim) - var(--bevel-width));right:calc(var(--rim) - var(--bevel-width));height:var(--bevel-diagonal);
+ transform-origin:center bottom;transform:rotateX(45deg);background:linear-gradient(0deg,var(--wood-light),var(--wood-dark));
+ clip-path:polygon(0 100%,100% 100%,calc(100% - var(--bevel-width)) 0,var(--bevel-width) 0);
+}
+.at-shell .skp-layered .skp-zoom{display:flex;align-items:center;gap:12px;flex:1 0 100%;font:600 12px var(--studio-sans);color:var(--studio-muted)}
+.at-shell .skp-layered .skp-zoom input{flex:1;min-width:0;accent-color:var(--studio-gold)}
+.at-shell .skp-layered .skp-zoom span{min-width:42px;text-align:right}
+.at-shell .skp-layered .skp-construction-note{padding:0 18px 14px;color:var(--studio-muted);font:500 11px/1.5 var(--studio-sans);background:#121e29}
+@media(max-width:680px){
+ .at-shell .skp-layered .skp-stage{padding:38px 15% 45px}
+ .at-shell .skp-layered .skp-view-buttons{gap:6px}
+ .at-shell .skp-layered .skp-view-buttons button{padding:8px 10px}
+ .at-shell .skp-layered .skp-construction-note{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){.at-shell .skp-layered .skp-object{transition:none}}
