@@ -300,3 +300,12 @@
  .at-shell .skp-layered .skp-construction-note{padding-inline:12px}
 }
 @media(prefers-reduced-motion:reduce){.at-shell .skp-layered .skp-object{transition:none}}
+
+/* Layered geometry uses actual pixel-length rails, rather than the older
+ * percentage-derived vertical thickness. Join the bevels without gaps. */
+.at-shell .skp-layered .skp-moulding-top{clip-path:polygon(0 0,100% 0,calc(100% - var(--rim)) var(--rim),var(--rim) var(--rim))}
+.at-shell .skp-layered .skp-moulding-bottom{clip-path:polygon(0 100%,100% 100%,calc(100% - var(--rim)) calc(100% - var(--rim)),var(--rim) calc(100% - var(--rim)))}
+.at-shell .skp-layered .skp-moulding-left{clip-path:polygon(0 0,var(--rim) var(--rim),var(--rim) calc(100% - var(--rim)),0 100%)}
+.at-shell .skp-layered .skp-moulding-right{clip-path:polygon(100% 0,100% 100%,calc(100% - var(--rim)) calc(100% - var(--rim)),calc(100% - var(--rim)) var(--rim))}
+.at-shell .skp-layered .skp-moulding-top::after{background:linear-gradient(180deg,#fff3,transparent 2px,transparent calc(var(--rim) - 2px),#0004 var(--rim))}
+.at-shell .skp-layered .skp-moulding-bottom::after{background:linear-gradient(0deg,#0003,transparent 2px,transparent calc(var(--rim) - 2px),#fff2 var(--rim))}

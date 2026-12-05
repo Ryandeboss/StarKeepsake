@@ -148,3 +148,19 @@ test('proportional trim mapping preserves image ratio and excludes bars from wov
 })
 
 test('supplier frame geometry separates artwork, mat and moulding',async()=>{const {initialCustomFrame,customFrameGeometry,recommendedOpening}=await import('../src/supplierFrameProfiles.ts');const c=initialCustomFrame(1.5,'ebony');assert.deepEqual(recommendedOpening(1.5),{width:14,height:9.375});const g=customFrameGeometry({...c,width:11,height:14,mat:'single',border:.5});assert.equal(g.interiorWidth,12);assert.equal(g.interiorHeight,15);assert.equal(g.outerWidth,14.5);assert.equal(g.outerHeight,17.5);assert.equal(g.profile.priceCents,null);assert.equal(customFrameGeometry({...c,profile:'walnut',width:8,height:10}).supplierRangeOk,false)})
+
+test('shadow-box visual layers leave air gap, real 3mm panel and rear clearance',async()=>{
+ const {shadowBoxLayers}=await import('../src/shadowBoxGeometry.ts')
+ for(const depth of [1,2.5,3.5,8]){
+  const g=shadowBoxLayers(depth)
+  assert.ok(g.glazingFront>0)
+  assert.ok(g.glazingBack>g.glazingFront)
+  assert.ok(g.printFront>g.glazingBack)
+  assert.ok(Math.abs(g.printFront-g.glazingBack-g.airGap)<1e-9)
+  assert.ok(Math.abs((g.sintraBack-g.printFront)*25.4-3)<1e-9)
+  assert.ok(g.rearInner>g.sintraBack)
+  assert.ok(g.outerDepth>g.rearInner)
+ }
+ assert.equal(shadowBoxLayers(2.5).airGap,1.15)
+ assert.equal(shadowBoxLayers(3.5,{airGapIn:.8}).airGap,.8)
+})
