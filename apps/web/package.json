@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node scripts/fetch-frame-textures.mjs && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "test:crop": "node --experimental-strip-types --test tests/photo-crop.test.mjs",

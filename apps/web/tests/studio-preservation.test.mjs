@@ -835,3 +835,18 @@ test('product inspection uses separate real-depth faces and only selected LEDs p
 })
 
 test('custom supplier configurations are preview-only and standard checkout remains guarded',()=>{const controls=file('../src/components/CustomFrameControls.tsx');assert.match(studio,/if\(customFrame\)\{setOrderError/);assert.match(studio,/if\(customFrame\)\{setSaveError/);assert.match(studio,/if\(customFrame\)\{setSimulationError/);assert.match(studio,/physicalStarIds=\{customFrame\?customLedIds:physicalStarIds\}/);assert.match(controls,/step="\.125"/);assert.match(controls,/Supplier quote required/);assert.match(controls,/matStyle|Mat board/);assert.match(studio,/Return to orderable frame/)})
+
+test('product surface photography is isolated from artwork and retains local fallbacks',()=>{
+  const css=file('../src/components/InteractiveProductFrame.css')
+  const script=file('../scripts/fetch-frame-textures.mjs')
+  const pkg=file('../package.json')
+  assert.match(css,/walnut-diffuse\.jpg/)
+  assert.match(css,/matte-micrograin\.jpg/)
+  assert.match(css,/frame-wood-grain\.svg/)
+  assert.match(css,/\.skp-moulding-top,\.skp-moulding-bottom\)::before/)
+  assert.match(css,/transform:rotate\(90deg\)/)
+  assert.match(script,/dl\.polyhaven\.org/)
+  assert.match(script,/local procedural fallback retained/)
+  assert.match(script,/AbortSignal.timeout/)
+  assert.match(pkg,/node scripts\/fetch-frame-textures\.mjs/)
+})

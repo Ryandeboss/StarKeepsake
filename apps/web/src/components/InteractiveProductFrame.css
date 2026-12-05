@@ -113,3 +113,55 @@
 /* A narrow contrasting inner lip is part of the walnut moulding, not a mat. */
 .at-shell .skp-product[data-finish=walnut] .skp-mat[data-mat=none] .skp-insert{box-shadow:0 0 0 1px #382a20,0 0 0 3px #ad987a}
 .at-shell .skp-product[data-finish=white] .skp-back{background:#d2d0c8}
+
+/* CC0 surface maps (Poly Haven). Source images are downloaded into public at
+ * build time. The previous local procedural texture remains below the map as
+ * an offline fallback. These layers never cover the artwork or star positions. */
+.at-shell .skp-product[data-finish=walnut],
+.at-shell .skp-product[data-finish=oak]{
+ --surface-map:url('/showroom/materials/walnut-diffuse.jpg');
+ --surface-opacity:.96;
+ --surface-tone:linear-gradient(100deg,#35231524,#ffffff07 38%,#30201439);
+ --surface-blend:multiply;
+}
+.at-shell .skp-product[data-finish=ebony]{
+ --surface-map:url('/showroom/materials/matte-micrograin.jpg');
+ --surface-opacity:.21;
+ --surface-tone:linear-gradient(115deg,#161719,#353739);
+ --surface-blend:multiply;
+ --wood-base:#252627;
+}
+.at-shell .skp-product[data-finish=white]{
+ --surface-map:url('/showroom/materials/matte-micrograin.jpg');
+ --surface-opacity:.19;
+ --surface-tone:linear-gradient(115deg,#fffdf7,#dddcd7);
+ --surface-blend:multiply;
+ --wood-base:#e9e7e1;
+}
+/* Directional mapping: grain flows along each cut rail instead of across
+ * corners. Separate highlight bands give the moulding a small bevel. */
+.at-shell .skp-product :is(.skp-moulding,.skp-side)::before{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background-image:var(--surface-tone),var(--surface-map);
+ background-size:100% 100%,100% 100%;
+ background-blend-mode:var(--surface-blend);
+ opacity:var(--surface-opacity);
+}
+.at-shell .skp-product :is(.skp-moulding-top,.skp-moulding-bottom)::before{
+ inset:-35%;transform:rotate(90deg);
+}
+.at-shell .skp-product :is(.skp-top,.skp-bottom)::before{
+ inset:0;background-size:100% 100%,100% 240%;
+}
+.at-shell .skp-product .skp-moulding::after{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ box-shadow:inset 0 1px 0 #ffffff38,inset 0 -1px 0 #00000040;
+}
+.at-shell .skp-product .skp-moulding-top::after{background:linear-gradient(180deg,#fff3 0%,transparent 2%,transparent calc(var(--rim) * var(--outer-aspect) - 3px),#0005 calc(var(--rim) * var(--outer-aspect)))}
+.at-shell .skp-product .skp-moulding-left::after{background:linear-gradient(90deg,#fff2 0%,transparent 2%,transparent calc(var(--rim) - 2px),#0006 var(--rim))}
+.at-shell .skp-product .skp-moulding-right::after{background:linear-gradient(270deg,#0003 0%,transparent 2%,transparent calc(var(--rim) - 2px),#fff1 var(--rim))}
+.at-shell .skp-product .skp-moulding-bottom::after{background:linear-gradient(0deg,#0003 0%,transparent 2%,transparent calc(var(--rim) * var(--outer-aspect) - 3px),#fff2 calc(var(--rim) * var(--outer-aspect)))}
+.at-shell .skp-product[data-finish=walnut] .skp-moulding-bottom{filter:brightness(.88)}
+.at-shell .skp-product[data-finish=walnut] .skp-moulding-right{filter:brightness(.78)}
+.at-shell .skp-product[data-finish=oak] .skp-moulding::before{filter:brightness(1.22) saturate(.8)}
+.at-shell .skp-product .skp-back{box-shadow:inset 0 0 0 1px #0004}
