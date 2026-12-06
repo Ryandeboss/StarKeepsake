@@ -24,6 +24,13 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
     orientation.current={x:clamp(x,-55,55),y}
     object.current?.style.setProperty('--inspect-x',orientation.current.x+'deg')
     object.current?.style.setProperty('--inspect-y',orientation.current.y+'deg')
+    // A restrained angle-dependent acrylic highlight. No texture or
+    // transformation is applied to the actual artwork or the LED map.
+    const yaw=orientation.current.y*Math.PI/180
+    const pitch=orientation.current.x*Math.PI/180
+    const facing=Math.abs(Math.cos(yaw)*Math.cos(pitch))
+    object.current?.style.setProperty('--glass-reflect',String(.18+.60*Math.pow(1-facing,2)))
+    object.current?.style.setProperty('--glass-angle',(118+Math.sin(yaw)*23+orientation.current.x*.35)+'deg')
   }
   function view(x:number,y:number){rotate(x,nearest(orientation.current.y,y))}
   function reset(){view(initial.x,initial.y);setZoom(1)}
@@ -72,7 +79,12 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
       <div className="skp-floor" aria-hidden="true"/>
       <div className="skp-object" ref={object}>
         {edges.map(edge=><div key={'outer-'+edge} className={'skp-side skp-'+edge} aria-hidden="true"/>)}
-        <div className="skp-back" aria-hidden="true"><div className="skp-back-board"/><div className="skp-back-seam"/></div>
+        <div className="skp-back" aria-hidden="true">
+          <div className="skp-back-board"/>
+          <div className="skp-back-seam"/>
+          <div className="skp-back-hatch">{[0,1,2,3].map(i=><i key={i}/>)}</div>
+          <div className="skp-power-inlet"/>
+        </div>
         {edges.map(edge=><div key={'wall-'+edge} className={'skp-inner-wall skp-inner-'+edge} aria-hidden="true"/>)}
         <div className="skp-sintra" aria-hidden="true"/>
         {edges.map(edge=><div key={'panel-'+edge} className={'skp-panel-edge skp-panel-'+edge} aria-hidden="true"/>)}
@@ -97,6 +109,6 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
       <label className="skp-zoom">Zoom <input type="range" min=".75" max="1.65" step=".05" value={zoom} onChange={event=>setZoom(Number(event.target.value))}/><span>{Math.round(zoom*100)}%</span></label>
     </div>
     <div className="skp-light-caption"><i aria-hidden="true"/>{lightsOn?'Night · individual warm-white LED stars':'Day · acrylic, frame and printed artwork'}</div>
-    <div className="skp-construction-note">Illustrative construction · recessed acrylic, {layers.airGap.toFixed(2)}″ estimated air gap, 3 mm artwork backing. Final clearances and rear hardware require prototype verification.</div>
+    <div className="skp-construction-note">Illustrative construction · recessed acrylic, {layers.airGap.toFixed(2)}″ estimated air gap, 3 mm artwork backing. Finish reference and rear hardware are illustrative; final clearances require prototype verification.</div>
   </div>
 }

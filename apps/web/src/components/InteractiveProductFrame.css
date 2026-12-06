@@ -309,3 +309,90 @@
 .at-shell .skp-layered .skp-moulding-right{clip-path:polygon(100% 0,100% 100%,calc(100% - var(--rim)) calc(100% - var(--rim)),calc(100% - var(--rim)) var(--rim))}
 .at-shell .skp-layered .skp-moulding-top::after{background:linear-gradient(180deg,#fff3,transparent 2px,transparent calc(var(--rim) - 2px),#0004 var(--rim))}
 .at-shell .skp-layered .skp-moulding-bottom::after{background:linear-gradient(0deg,#0003,transparent 2px,transparent calc(var(--rim) - 2px),#fff2 var(--rim))}
+
+/* Owner-provided Nano Banana reference material (2026-12-05).
+ * The two straight-on strips and rectified side crops are the actual
+ * reference pixels, not approximated solid colors. No generated customer's
+ * photograph is embedded in these assets. All geometry is still dynamic. */
+.at-shell .skp-layered[data-finish=walnut]{
+ --nano-face:url('/showroom/nano/walnut-face.webp');
+ --nano-side:url('/showroom/nano/walnut-side.webp');
+ --wood-base:#5d4431;--wood-dark:#30231a;--wood-light:#977a5e;
+ --edge:#826449;
+}
+.at-shell .skp-layered[data-finish=ebony]{
+ --nano-face:url('/showroom/nano/black-face.webp');
+ --nano-side:url('/showroom/nano/black-side.webp');
+ --wood-base:#232324;--wood-dark:#121315;--wood-light:#454749;
+ --edge:#454648;
+}
+.at-shell .skp-layered .skp-object{
+ --frame-height:calc(var(--outer-height-in) * var(--unit));
+ --glass-angle:127deg;--glass-reflect:.19;
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-moulding{
+ background-color:var(--wood-base);
+ background-image:none;
+ /* The miter cut clips the reference strip; each rail owns its own UV axis. */
+ --rim:calc((var(--face-in) * .83) * var(--unit));
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-moulding::before{
+ inset:auto;top:0;left:0;width:var(--frame-width);height:var(--rim);
+ background-image:var(--nano-face);
+ background-size:100% 100%;background-repeat:no-repeat;
+ background-blend-mode:normal;opacity:1;transform:none;transform-origin:0 0;
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-moulding-bottom::before{
+ top:auto;bottom:0;transform:scaleY(-1);transform-origin:center;
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-moulding-left::before{
+ width:var(--frame-height);transform:translateY(var(--frame-height)) rotate(-90deg);
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-moulding-right::before{
+ width:var(--frame-height);transform:translateX(var(--frame-width)) rotate(90deg);
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-side{
+ background-color:var(--wood-dark);background-image:none;
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-side::before{
+ inset:0;width:100%;height:100%;background-image:var(--nano-side);
+ background-size:100% 100%;background-repeat:no-repeat;opacity:1;
+ background-blend-mode:normal;transform:none;transform-origin:0 0;
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) :is(.skp-left,.skp-right)::before{
+ width:var(--frame-height);height:var(--body-depth);
+ transform:translateY(var(--frame-height)) rotate(-90deg);
+}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-top{filter:brightness(1.24)}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-bottom{filter:brightness(.82)}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-right{filter:brightness(.94)}
+.at-shell .skp-layered:is([data-finish=walnut],[data-finish=ebony]) .skp-left{filter:brightness(.88)}
+/* A dark rabbet/inner shoulder instead of a light decorative line or mat.
+ * The narrow sloped inner bevel is geometry, not painted padding. */
+.at-shell .skp-layered[data-finish=walnut] .skp-bevel{background:linear-gradient(100deg,#5a4130,#38291f 74%,#211a16)}
+.at-shell .skp-layered[data-finish=walnut] .skp-bevel-right{background:linear-gradient(260deg,#58412e,#302218 74%,#211a16)}
+.at-shell .skp-layered[data-finish=walnut] .skp-bevel-top{background:linear-gradient(#715540,#392a20 76%,#211a16)}
+.at-shell .skp-layered[data-finish=walnut] .skp-bevel-bottom{background:linear-gradient(0deg,#5a4130,#32251d 76%,#211a16)}
+.at-shell .skp-layered[data-finish=ebony] .skp-bevel{background:linear-gradient(120deg,#3d3e40,#191a1b 70%,#111214)}
+.at-shell .skp-layered .skp-inner-wall{background:linear-gradient(90deg,#252220,#171615 42%,#111 84%,#080808)}
+.at-shell .skp-layered .skp-inner-right{background:linear-gradient(270deg,#252220,#151413 43%,#080808)}
+.at-shell .skp-layered .skp-inner-top{background:linear-gradient(#37332e,#1b1a18 44%,#090909)}
+.at-shell .skp-layered .skp-inner-bottom{background:linear-gradient(0deg,#2a2723,#151515 44%,#090909)}
+/* Clear acrylic with a narrow polished edge and controlled glancing
+ * reflection, separated from the luster artwork by the existing air gap. */
+.at-shell .skp-layered .skp-acrylic{box-shadow:inset 0 0 0 1px #d9e9ee38,inset 0 0 5px #9ebac712}
+.at-shell .skp-layered .skp-acrylic .skp-glass{
+ background:linear-gradient(var(--glass-angle),transparent 6%,#eaf6ff0a 12%,#f1faff2b 20%,#eaf6ff0a 27%,transparent 44%,transparent 76%,#c5dce318 83%,transparent 94%);
+ opacity:var(--glass-reflect);
+}
+.at-shell .skp-layered[data-lit=true] .skp-acrylic .skp-glass{opacity:calc(var(--glass-reflect) * .42)}
+.at-shell .skp-layered .skp-acrylic-edge{background:linear-gradient(90deg,#94b5c329,#edf7fb57,#93a9b526);box-shadow:inset 0 0 0 1px #d8e5e622}
+.at-shell .skp-layered .skp-print-sheen{background:linear-gradient(125deg,#ffffff04,transparent 56%);box-shadow:inset 0 0 10px #0005}
+/* Rear reference is illustrative: show a clean black removable board,
+ * a small service hatch and a recessed inlet, not a guessed wiring layout. */
+.at-shell .skp-layered .skp-back-board{background:linear-gradient(125deg,#27292a,#18191a 75%);box-shadow:inset 0 0 0 1px #555758,inset 0 0 6px #0007}
+.at-shell .skp-layered .skp-back-hatch{position:absolute;width:35%;height:24%;left:38%;bottom:16%;border:1px solid #090a0b;border-radius:3px;background:#202123;box-shadow:0 0 1px #818284}
+.at-shell .skp-layered .skp-back-hatch i{position:absolute;width:4px;height:4px;background:#101112;border:1px solid #424447;border-radius:50%}
+.at-shell .skp-layered .skp-back-hatch i:nth-child(1){top:5px;left:5px}.at-shell .skp-layered .skp-back-hatch i:nth-child(2){top:5px;right:5px}
+.at-shell .skp-layered .skp-back-hatch i:nth-child(3){bottom:5px;left:5px}.at-shell .skp-layered .skp-back-hatch i:nth-child(4){bottom:5px;right:5px}
+.at-shell .skp-layered .skp-power-inlet{position:absolute;width:calc(.65 * var(--unit));height:calc(.65 * var(--unit));left:22%;bottom:17%;border-radius:50%;background:radial-gradient(circle,#151618 0 14%,#010203 15% 34%,#323437 35% 55%,#101112 56% 69%,#505154 70% 76%,#141516 77%);box-shadow:0 0 1px #a5a5a5}

@@ -870,3 +870,19 @@ test('layered product separates acrylic, air gap, recessed print and backing',()
  assert.match(css,/data-lit=true\] \.skp-acrylic \.skp-glass/)
  assert.match(studio,/Night · LEDs on/)
 })
+
+test('owner Nano reference strips map along the rails, not over the artwork',()=>{
+ const css=file('../src/components/InteractiveProductFrame.css')
+ const product=file('../src/components/InteractiveProductFrame.tsx')
+ for(const name of ['walnut-face','walnut-side','black-face','black-side']){
+  assert.ok(css.includes('/showroom/nano/'+name+'.webp'))
+  const data=readFileSync(new URL('../public/showroom/nano/'+name+'.webp',import.meta.url))
+  assert.equal(data.toString('ascii',0,4),'RIFF')
+  assert.equal(data.toString('ascii',8,12),'WEBP')
+ }
+ assert.match(css,/transform:translateY\(var\(--frame-height\)\) rotate\(-90deg\)/)
+ assert.match(css,/transform:translateX\(var\(--frame-width\)\) rotate\(90deg\)/)
+ assert.match(product,/setProperty\('--glass-reflect'/)
+ assert.match(product,/className="skp-back-hatch"/)
+ assert.match(product,/className="skp-power-inlet"/)
+})
