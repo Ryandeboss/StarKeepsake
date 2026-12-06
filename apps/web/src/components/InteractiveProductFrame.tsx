@@ -1,4 +1,6 @@
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
+import {GpuShadowBox} from './GpuShadowBox'
+import {wheelZoom,ZOOM_MIN,ZOOM_MAX} from '../productZoom'
 import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import {shadowBoxLayers} from '../shadowBoxGeometry'
 import type {ShadowBoxConstruction} from '../shadowBoxGeometry'
@@ -9,17 +11,31 @@ const initial={x:-7,y:25}
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
 const nearest=(current:number,target:number)=>current+((target-current+180)%360+360)%360-180
 const edges=['left','right','top','bottom'] as const
-/** A layered CSS 3D model, not a baked mockup. The existing live artwork is
- * a rigid recessed plane. Inspecting the object cannot change saved camera,
- * print, star geometry or the order. All depth assumptions are provisional. */
+/** WebGL2 scene with layered CSS fallback. Existing live artwork supplies
+ * a rigid recessed plane. Inspection cannot change saved camera, print,
+ * star geometry or the order. All depth assumptions are provisional. */
 export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,children,openingWidthIn=11,openingHeightIn=14,faceIn=1.25,matIn=0,matStyle='none',matColor='ivory',innerColor='black',construction}:Props){
   const outerWidth=openingWidthIn+2*(faceIn+matIn)
   const outerHeight=openingHeightIn+2*(faceIn+matIn)
   const layers=shadowBoxLayers(depthRatio*outerWidth,construction)
   const object=useRef<HTMLDivElement>(null)
+  const stage=useRef<HTMLDivElement>(null)
+  const source=useRef<HTMLDivElement>(null)
+  const [gpuReady,setGpuReady]=useState(false)
   const orientation=useRef({...initial})
   const drag=useRef<{id:number;x:number;y:number;rx:number;ry:number}|null>(null)
   const [zoom,setZoom]=useState(1)
+  useEffect(()=>{
+    const node=stage.current
+    if(!node)return
+    const onWheel=(event:WheelEvent)=>{
+      if(event.ctrlKey||event.metaKey)return
+      event.preventDefault()
+      setZoom(v=>wheelZoom(v,event.deltaY,event.deltaMode,node.clientHeight))
+    }
+    node.addEventListener('wheel',onWheel,{passive:false})
+    return ()=>node.removeEventListener('wheel',onWheel)
+  },[])
   function rotate(x:number,y:number){
     orientation.current={x:clamp(x,-55,55),y}
     object.current?.style.setProperty('--inspect-x',orientation.current.x+'deg')
@@ -57,8 +73,8 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
     else if(event.key==='ArrowUp')rotate(x-6,y)
     else if(event.key==='ArrowDown')rotate(x+6,y)
     else if(event.key==='Home')view(0,0)
-    else if(event.key==='+'||event.key==='=')setZoom(v=>Math.min(1.65,+(v+.1).toFixed(2)))
-    else if(event.key==='-')setZoom(v=>Math.max(.75,+(v-.1).toFixed(2)))
+    else if(event.key==='+'||event.key==='=')setZoom(v=>Math.min(ZOOM_MAX,+(v+.1).toFixed(2)))
+    else if(event.key==='-')setZoom(v=>Math.max(ZOOM_MIN,+(v-.1).toFixed(2)))
     else return
     event.preventDefault()
   }
@@ -73,8 +89,9 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
       '--face-in':faceIn,'--mat-in':matIn,'--inspect-zoom':zoom,
       '--face-ratio':faceIn/outerWidth,'--mat-ratio':matIn/outerWidth,
       '--mat-color':matColor==='ivory'?'#e7e0d3':'#242629','--inner-mat':innerColor==='ivory'?'#e7e0d3':'#242629'} as CSSProperties}>
-    <div className="skp-stage" tabIndex={0} role="group" aria-label="Inspect the keepsake frame"
-      aria-description="Drag for full horizontal rotation. Arrow keys change the angle, Home returns to the front, plus and minus zoom."
+    <div className="skp-viewport" data-gpu={gpuReady?'ready':'fallback'}>
+    <div className="skp-stage" ref={stage} tabIndex={0} role="group" aria-label="Inspect the keepsake frame"
+      aria-description="Drag for full horizontal rotation. Scroll over the model to zoom. Arrow keys change the angle, Home returns to the front, plus and minus zoom."
       onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={keys}>
       <div className="skp-floor" aria-hidden="true"/>
       <div className="skp-object" ref={object}>
@@ -89,16 +106,22 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         <div className="skp-sintra" aria-hidden="true"/>
         {edges.map(edge=><div key={'panel-'+edge} className={'skp-panel-edge skp-panel-'+edge} aria-hidden="true"/>)}
         <div className="skp-mat" data-mat={matStyle}>
-          <div className="skp-insert">{children}<div className="skp-print-sheen" aria-hidden="true"/></div>
+          <div className="skp-insert" ref={source}>{children}<div className="skp-print-sheen" aria-hidden="true"/></div>
         </div>
         <div className="skp-acrylic" aria-hidden="true"><div className="skp-glass"/></div>
         {edges.map(edge=><div key={'glass-'+edge} className={'skp-acrylic-edge skp-acrylic-'+edge} aria-hidden="true"/>)}
         {edges.map(edge=><div key={'bevel-'+edge} className={'skp-bevel skp-bevel-'+edge} aria-hidden="true"/>)}
         {edges.map(edge=><div key={'face-'+edge} className={'skp-moulding skp-moulding-'+edge} aria-hidden="true"/>)}
       </div>
+      <GpuShadowBox source={source} orientation={orientation} zoom={zoom}
+        artworkVersion={children} finish={finish} lightsOn={lightsOn}
+        width={outerWidth} height={outerHeight} openingWidth={openingWidthIn} openingHeight={openingHeightIn}
+        face={faceIn} mat={matIn} matStyle={matStyle} matColor={matColor} innerColor={innerColor}
+        layers={layers} onReady={setGpuReady}/>
+    </div>
     </div>
     <div className="skp-inspect-bar">
-      <div><strong>Inspect your keepsake</strong><small>Drag to rotate · use zoom to see the recessed print and acrylic</small></div>
+      <div><strong>Inspect your keepsake</strong><small>Drag to rotate · scroll to zoom · inspect the acrylic and recessed print</small></div>
       <div className="skp-view-buttons">
         <button type="button" onClick={()=>view(0,0)}>Front view</button>
         <button type="button" onClick={()=>view(-6,48)}>Angled view</button>
@@ -106,7 +129,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         <button type="button" onClick={()=>view(0,180)}>Rear view</button>
         <button type="button" onClick={reset}>Reset view</button>
       </div>
-      <label className="skp-zoom">Zoom <input type="range" min=".75" max="1.65" step=".05" value={zoom} onChange={event=>setZoom(Number(event.target.value))}/><span>{Math.round(zoom*100)}%</span></label>
+      <label className="skp-zoom">Zoom <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step=".01" value={zoom} onChange={event=>setZoom(Number(event.target.value))}/><span>{Math.round(zoom*100)}%</span></label>
     </div>
     <div className="skp-light-caption"><i aria-hidden="true"/>{lightsOn?'Night · individual warm-white LED stars':'Day · acrylic, frame and printed artwork'}</div>
     <div className="skp-construction-note">Illustrative construction · recessed acrylic, {layers.airGap.toFixed(2)}″ estimated air gap, 3 mm artwork backing. Finish reference and rear hardware are illustrative; final clearances require prototype verification.</div>

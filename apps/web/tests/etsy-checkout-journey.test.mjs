@@ -164,3 +164,32 @@ test('shadow-box visual layers leave air gap, real 3mm panel and rear clearance'
  assert.equal(shadowBoxLayers(2.5).airGap,1.15)
  assert.equal(shadowBoxLayers(3.5,{airGapIn:.8}).airGap,.8)
 })
+
+test('product wheel zoom is monotonic, bounded and independent of crop',async()=>{
+ const {wheelZoom,ZOOM_MIN,ZOOM_MAX}=await import('../src/productZoom.ts')
+ assert.ok(wheelZoom(1,-120,0,500)>1)
+ assert.ok(wheelZoom(1,120,0,500)<1)
+ assert.equal(wheelZoom(ZOOM_MAX,-1000,0,500),ZOOM_MAX)
+ assert.equal(wheelZoom(ZOOM_MIN,1000,0,500),ZOOM_MIN)
+ assert.equal(wheelZoom(1,-3,1,500),wheelZoom(1,-48,0,500))
+ assert.equal(wheelZoom(1,NaN,0,500),1)
+})
+test('GPU shadow box keeps a single artwork plane at the actual opening and transparent glazing in front',async()=>{
+ const {shadowBoxSurfaces}=await import('../src/components/shadowBoxMesh.ts')
+ const {shadowBoxLayers}=await import('../src/shadowBoxGeometry.ts')
+ for(const [w,h,mat] of [[11,14,0],[16,9,.5],[8,20,1]]){
+  const layers=shadowBoxLayers(2.5)
+  const surfaces=shadowBoxSurfaces({width:w+2*(1.25+mat),height:h+2*(1.25+mat),openingWidth:w,openingHeight:h,face:1.25,mat,matStyle:mat?'double':'none',matColor:'ivory',innerColor:'black',layers})
+  const print=surfaces.filter(s=>s.kind===3)
+  assert.equal(print.length,1)
+  const x=[],y=[],z=[]
+  for(let i=0;i<print[0].data.length;i+=8){x.push(print[0].data[i]);y.push(print[0].data[i+1]);z.push(print[0].data[i+2])}
+  assert.equal(Math.max(...x)-Math.min(...x),w)
+  assert.equal(Math.max(...y)-Math.min(...y),h)
+  assert.ok(z.every(n=>Math.abs(n-(layers.outerDepth/2-layers.printFront+.002))<.00001))
+  const glazing=surfaces.filter(s=>s.kind===4)
+  assert.ok(glazing.length>=5)
+  assert.ok(glazing[0].data[2]>z[0])
+  assert.ok(surfaces.every(s=>s.data.length%8===0&&Array.from(s.data).every(Number.isFinite)))
+ }
+})

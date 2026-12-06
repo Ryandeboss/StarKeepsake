@@ -396,3 +396,19 @@
 .at-shell .skp-layered .skp-back-hatch i:nth-child(1){top:5px;left:5px}.at-shell .skp-layered .skp-back-hatch i:nth-child(2){top:5px;right:5px}
 .at-shell .skp-layered .skp-back-hatch i:nth-child(3){bottom:5px;left:5px}.at-shell .skp-layered .skp-back-hatch i:nth-child(4){bottom:5px;right:5px}
 .at-shell .skp-layered .skp-power-inlet{position:absolute;width:calc(.65 * var(--unit));height:calc(.65 * var(--unit));left:22%;bottom:17%;border-radius:50%;background:radial-gradient(circle,#151618 0 14%,#010203 15% 34%,#323437 35% 55%,#101112 56% 69%,#505154 70% 76%,#141516 77%);box-shadow:0 0 1px #a5a5a5}
+
+/* Clip on an OUTER viewport, not the preserve-3d object or perspective stage:
+ * overflow on the 3D stage itself can flatten the construction. Controls
+ * form a separate painted stacking context, even at maximum magnification. */
+.at-shell .skp-layered .skp-viewport{position:relative;isolation:isolate;overflow:hidden;contain:paint;min-width:0}
+.at-shell .skp-layered .skp-stage{position:relative;overflow:visible}
+.at-shell .skp-layered .skp-inspect-bar,.at-shell .skp-layered .skp-light-caption,.at-shell .skp-layered .skp-construction-note{position:relative;z-index:1}
+.at-shell .skp-layered .skp-gpu-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2;opacity:0}
+.at-shell .skp-layered .skp-viewport[data-gpu=ready] .skp-gpu-canvas{opacity:1}
+/* Retain the live DOM artwork as a private local texture source and fallback.
+ * Visibility hidden keeps its dimensions and canvas/SVG nodes available. */
+.at-shell .skp-layered .skp-viewport[data-gpu=ready] .skp-object{visibility:hidden}
+.at-shell .skp-layered .skp-viewport[data-gpu=ready] .skp-floor{opacity:.8}
+
+.at-shell .skp-layered .skp-viewport:focus-within{outline:1px solid #dcc1995c;outline-offset:-1px}
+.at-shell .skp-layered .skp-stage:focus-visible{outline:2px solid #dcc199;outline-offset:-3px}
