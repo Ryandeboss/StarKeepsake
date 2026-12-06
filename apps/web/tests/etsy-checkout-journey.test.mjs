@@ -193,3 +193,20 @@ test('GPU shadow box keeps a single artwork plane at the actual opening and tran
   assert.ok(surfaces.every(s=>s.data.length%8===0&&Array.from(s.data).every(Number.isFinite)))
  }
 })
+
+test('product zoom accumulates small trackpad deltas and eases monotonically',async()=>{
+ const {wheelZoom,easeProductZoom}=await import('../src/productZoom.ts')
+ assert.ok(wheelZoom(1,-1,0,500)>1)
+ assert.ok(wheelZoom(1,1,0,500)<1)
+ let current=1
+ for(let i=0;i<120;i++){
+  const next=easeProductZoom(current,2,16)
+  assert.ok(next>=current&&next<=2);current=next
+ }
+ assert.equal(current,2)
+ let down=2
+ for(let i=0;i<120;i++)down=easeProductZoom(down,.75,16)
+ assert.equal(down,.75)
+ assert.ok(easeProductZoom(1,2,16)<1.3)
+ assert.ok(Math.abs(easeProductZoom(easeProductZoom(1,2,16),2,16)-easeProductZoom(1,2,32))<1e-9)
+})

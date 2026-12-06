@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {GpuShadowBox} from './GpuShadowBox'
-import {wheelZoom,ZOOM_MIN,ZOOM_MAX} from '../productZoom'
+import {wheelZoom,easeProductZoom,ZOOM_MIN,ZOOM_MAX} from '../productZoom'
 import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import {shadowBoxLayers} from '../shadowBoxGeometry'
 import type {ShadowBoxConstruction} from '../shadowBoxGeometry'
@@ -25,6 +25,28 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
   const orientation=useRef({...initial})
   const drag=useRef<{id:number;x:number;y:number;rx:number;ry:number}|null>(null)
   const [zoom,setZoom]=useState(1)
+  const displayedZoom=useRef(1)
+  useEffect(()=>{
+    const node=object.current
+    if(!node)return
+    let request=0,last=performance.now()
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+    function apply(value:number){
+      displayedZoom.current=value
+      node?.style.setProperty('--inspect-zoom',String(value))
+    }
+    function tick(now:number){
+      const next=motion.matches?zoom:easeProductZoom(displayedZoom.current,zoom,now-last)
+      last=now
+      apply(next)
+      if(next!==zoom)request=requestAnimationFrame(tick)
+      else if(node)delete node.dataset.zooming
+    }
+    node.dataset.zooming='true'
+    if(motion.matches){apply(zoom);delete node.dataset.zooming}
+    else request=requestAnimationFrame(tick)
+    return ()=>{cancelAnimationFrame(request);delete node.dataset.zooming}
+  },[zoom])
   useEffect(()=>{
     const node=stage.current
     if(!node)return
@@ -86,7 +108,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
       '--print-in':layers.printFront,'--sintra-back-in':layers.sintraBack,
       '--sintra-thickness-in':layers.sintraThickness,'--rear-inner-in':layers.rearInner,
       '--back-thickness-in':layers.backingThickness,
-      '--face-in':faceIn,'--mat-in':matIn,'--inspect-zoom':zoom,
+      '--face-in':faceIn,'--mat-in':matIn,'--inspect-zoom':1,
       '--face-ratio':faceIn/outerWidth,'--mat-ratio':matIn/outerWidth,
       '--mat-color':matColor==='ivory'?'#e7e0d3':'#242629','--inner-mat':innerColor==='ivory'?'#e7e0d3':'#242629'} as CSSProperties}>
     <div className="skp-viewport" data-gpu={gpuReady?'ready':'fallback'}>
@@ -113,7 +135,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         {edges.map(edge=><div key={'bevel-'+edge} className={'skp-bevel skp-bevel-'+edge} aria-hidden="true"/>)}
         {edges.map(edge=><div key={'face-'+edge} className={'skp-moulding skp-moulding-'+edge} aria-hidden="true"/>)}
       </div>
-      <GpuShadowBox source={source} orientation={orientation} zoom={zoom}
+      <GpuShadowBox source={source} orientation={orientation} zoom={displayedZoom}
         artworkVersion={children} finish={finish} lightsOn={lightsOn}
         width={outerWidth} height={outerHeight} openingWidth={openingWidthIn} openingHeight={openingHeightIn}
         face={faceIn} mat={matIn} matStyle={matStyle} matColor={matColor} innerColor={innerColor}
@@ -129,7 +151,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         <button type="button" onClick={()=>view(0,180)}>Rear view</button>
         <button type="button" onClick={reset}>Reset view</button>
       </div>
-      <label className="skp-zoom">Zoom <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step=".01" value={zoom} onChange={event=>setZoom(Number(event.target.value))}/><span>{Math.round(zoom*100)}%</span></label>
+      <label className="skp-zoom">Zoom <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step=".01" value={Math.round(zoom*100)/100} onChange={event=>setZoom(Number(event.target.value))}/><span>{Math.round(zoom*100)}%</span></label>
     </div>
     <div className="skp-light-caption"><i aria-hidden="true"/>{lightsOn?'Night · individual warm-white LED stars':'Day · acrylic, frame and printed artwork'}</div>
     <div className="skp-construction-note">Illustrative construction · recessed acrylic, {layers.airGap.toFixed(2)}″ estimated air gap, 3 mm artwork backing. Finish reference and rear hardware are illustrative; final clearances require prototype verification.</div>

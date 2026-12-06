@@ -412,3 +412,7 @@
 
 .at-shell .skp-layered .skp-viewport:focus-within{outline:1px solid #dcc1995c;outline-offset:-1px}
 .at-shell .skp-layered .skp-stage:focus-visible{outline:2px solid #dcc199;outline-offset:-3px}
+
+/* Shared requestAnimationFrame easing drives both renderers. Avoid a second
+ * CSS transition during zoom while preserving existing angle transitions. */
+.at-shell .skp-layered .skp-object[data-zooming=true]{transition:none}

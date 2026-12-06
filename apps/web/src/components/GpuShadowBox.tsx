@@ -6,7 +6,7 @@ import {shadowBoxSurfaces} from './shadowBoxMesh'
 import type {MeshConfig,Surface} from './shadowBoxMesh'
 
 type Props=MeshConfig&{
- source:RefObject<HTMLDivElement|null>;orientation:RefObject<{x:number;y:number}>;zoom:number;artworkVersion:ReactNode
+ source:RefObject<HTMLDivElement|null>;orientation:RefObject<{x:number;y:number}>;zoom:RefObject<number>;artworkVersion:ReactNode
  finish:'walnut'|'ebony'|'oak'|'white';lightsOn:boolean;onReady:(ready:boolean)=>void
 }
 const vertex=`#version 300 es
@@ -136,9 +136,9 @@ function createRenderer(gl:WebGL2RenderingContext){
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
   gl.useProgram(program)
-  gl.uniform2f(uniforms.uAngle,-angle.x*Math.PI/180,-angle.y*Math.PI/180)
+  gl.uniform2f(uniforms.uAngle,-angle.x*Math.PI/180,angle.y*Math.PI/180)
   gl.uniform1f(uniforms.uDistance,Math.max(props.height,props.width/aspect)*2.15)
-  gl.uniform1f(uniforms.uFocal,3.22*props.zoom)
+  gl.uniform1f(uniforms.uFocal,3.22*props.zoom.current)
   gl.uniform1f(uniforms.uAspect,aspect)
   gl.uniform1f(uniforms.uNight,props.lightsOn?1:0);gl.uniform1f(uniforms.uTime,time)
   gl.uniform1f(uniforms.uReduced,reduced?1:0)
@@ -189,7 +189,7 @@ export function GpuShadowBox(props:Props){
    const draw=(now:number)=>{
     if(!alive)return
     const p=latest.current,angle=p.orientation.current
-    const key=[revision.current,node.width,node.height,p.zoom,angle.x,angle.y,p.lightsOn,reduced.matches].join(':')
+    const key=[revision.current,node.width,node.height,p.zoom.current,angle.x,angle.y,p.lightsOn,reduced.matches].join(':')
     const changed=key!==lastKey
     if(ready.current&&(changed||(p.lightsOn&&leds.current.length>0&&!reduced.matches&&now-last>=32))){
      try{gpu.render(p,leds.current,now/1000,reduced.matches);last=now;lastKey=key}catch{fail()}
