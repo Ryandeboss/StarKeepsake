@@ -916,3 +916,15 @@ test('product zoom eases without rebuilding artwork and GPU yaw follows CSS drag
  assert.match(gpu,/uniforms.uAngle,-angle.x\*Math.PI\/180,angle.y\*Math.PI\/180/)
  assert.match(css,/\.skp-object\[data-zooming=true\]\{transition:none\}/)
 })
+
+ test('product viewer handles two touch contacts and rebases one-finger rotation',()=>{
+  const component=file('../src/components/InteractiveProductFrame.tsx')
+  const css=file('../src/components/InteractiveProductFrame.css')
+  assert.ok(component.includes("event.pointerType!=='touch'"))
+  assert.ok(component.includes('pointers.current.size===2'))
+  assert.ok(component.includes('pinchProductZoom(v,previous,distance)'))
+  assert.ok(component.includes('pointers.current.delete(event.pointerId)'))
+  assert.ok(component.includes('drag.current={id,x:point.x,y:point.y,rx:orientation.current.x,ry:orientation.current.y}'))
+  assert.ok(component.includes('onPointerCancel={stop} onLostPointerCapture={stop}'))
+  assert.ok(css.includes('touch-action:none'))
+ })

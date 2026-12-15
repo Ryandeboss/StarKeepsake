@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {GpuShadowBox} from './GpuShadowBox'
-import {wheelZoom,easeProductZoom,ZOOM_MIN,ZOOM_MAX} from '../productZoom'
+import {wheelZoom,pinchProductZoom,easeProductZoom,ZOOM_MIN,ZOOM_MAX} from '../productZoom'
 import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import {shadowBoxLayers} from '../shadowBoxGeometry'
 import type {ShadowBoxConstruction} from '../shadowBoxGeometry'
@@ -24,6 +24,8 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
   const [gpuReady,setGpuReady]=useState(false)
   const orientation=useRef({...initial})
   const drag=useRef<{id:number;x:number;y:number;rx:number;ry:number}|null>(null)
+  const pointers=useRef(new Map<number,{x:number;y:number;type:string}>())
+  const pinch=useRef<number|null>(null)
   const [zoom,setZoom]=useState(1)
   const displayedZoom=useRef(1)
   useEffect(()=>{
@@ -72,21 +74,50 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
   }
   function view(x:number,y:number){rotate(x,nearest(orientation.current.y,y))}
   function reset(){view(initial.x,initial.y);setZoom(1)}
+  function touchDistance(){
+    const [a,b]=Array.from(pointers.current.values())
+    return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0
+  }
   function start(event:PointerEvent<HTMLDivElement>){
-    if(event.button!==0||drag.current)return
-    drag.current={id:event.pointerId,x:event.clientX,y:event.clientY,rx:orientation.current.x,ry:orientation.current.y}
+    if(event.button!==0||pointers.current.has(event.pointerId)||pointers.current.size>=2)return
+    // A second pointer may zoom only when both pointers are touch contacts.
+    if(pointers.current.size&&(event.pointerType!=='touch'||Array.from(pointers.current.values()).some(p=>p.type!=='touch')))return
+    pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType})
     event.currentTarget.setPointerCapture(event.pointerId)
     event.currentTarget.dataset.dragging='true'
+    if(pointers.current.size===2){
+      drag.current=null
+      pinch.current=touchDistance()
+    }else{
+      drag.current={id:event.pointerId,x:event.clientX,y:event.clientY,rx:orientation.current.x,ry:orientation.current.y}
+    }
   }
   function move(event:PointerEvent<HTMLDivElement>){
+    const point=pointers.current.get(event.pointerId)
+    if(!point)return
+    pointers.current.set(event.pointerId,{...point,x:event.clientX,y:event.clientY})
+    if(pointers.current.size===2){
+      const distance=touchDistance(),previous=pinch.current
+      pinch.current=distance
+      if(previous!==null)setZoom(v=>pinchProductZoom(v,previous,distance))
+      return
+    }
     const from=drag.current
     if(!from||from.id!==event.pointerId)return
     rotate(from.rx-(event.clientY-from.y)*.26,from.ry+(event.clientX-from.x)*.42)
   }
   function stop(event:PointerEvent<HTMLDivElement>){
-    if(drag.current?.id!==event.pointerId)return
-    drag.current=null
-    delete event.currentTarget.dataset.dragging
+    if(!pointers.current.delete(event.pointerId))return
+    pinch.current=null
+    // Rebase on the remaining finger and current angle to avoid a rotation jump.
+    const remaining=pointers.current.entries().next().value
+    if(remaining){
+      const [id,point]=remaining
+      drag.current={id,x:point.x,y:point.y,rx:orientation.current.x,ry:orientation.current.y}
+    }else{
+      drag.current=null
+      delete event.currentTarget.dataset.dragging
+    }
   }
   function keys(event:KeyboardEvent<HTMLDivElement>){
     const {x,y}=orientation.current
@@ -113,7 +144,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
       '--mat-color':matColor==='ivory'?'#e7e0d3':'#242629','--inner-mat':innerColor==='ivory'?'#e7e0d3':'#242629'} as CSSProperties}>
     <div className="skp-viewport" data-gpu={gpuReady?'ready':'fallback'}>
     <div className="skp-stage" ref={stage} tabIndex={0} role="group" aria-label="Inspect the keepsake frame"
-      aria-description="Drag for full horizontal rotation. Scroll over the model to zoom. Arrow keys change the angle, Home returns to the front, plus and minus zoom."
+      aria-description="Drag for full horizontal rotation. Scroll or pinch over the model to zoom. Arrow keys change the angle, Home returns to the front, plus and minus zoom."
       onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={keys}>
       <div className="skp-floor" aria-hidden="true"/>
       <div className="skp-object" ref={object}>
@@ -143,7 +174,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
     </div>
     </div>
     <div className="skp-inspect-bar">
-      <div><strong>Inspect your keepsake</strong><small>Drag to rotate · scroll to zoom · inspect the acrylic and recessed print</small></div>
+      <div><strong>Inspect your keepsake</strong><small>Drag to rotate · scroll or pinch to zoom</small></div>
       <div className="skp-view-buttons">
         <button type="button" onClick={()=>view(0,0)}>Front view</button>
         <button type="button" onClick={()=>view(-6,48)}>Angled view</button>

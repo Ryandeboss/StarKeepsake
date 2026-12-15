@@ -210,3 +210,14 @@ test('product zoom accumulates small trackpad deltas and eases monotonically',as
  assert.ok(easeProductZoom(1,2,16)<1.3)
  assert.ok(Math.abs(easeProductZoom(easeProductZoom(1,2,16),2,16)-easeProductZoom(1,2,32))<1e-9)
 })
+
+ test('product pinch zoom scales proportionally, reverses at limits and rejects invalid contacts',async()=>{
+  const {pinchProductZoom,ZOOM_MIN,ZOOM_MAX}=await import('../src/productZoom.ts')
+  assert.equal(pinchProductZoom(1,100,150),1.5)
+  assert.equal(pinchProductZoom(1.5,150,100),1)
+  assert.equal(pinchProductZoom(2,100,200),ZOOM_MAX)
+  assert.ok(pinchProductZoom(ZOOM_MAX,200,190)<ZOOM_MAX)
+  assert.equal(pinchProductZoom(1,100,20),ZOOM_MIN)
+  assert.ok(pinchProductZoom(ZOOM_MIN,20,25)>ZOOM_MIN)
+  for(const [a,b] of [[0,100],[100,0],[NaN,100],[100,Infinity],[2,100]])assert.equal(pinchProductZoom(1,a,b),1)
+ })
