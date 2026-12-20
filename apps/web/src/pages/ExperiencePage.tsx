@@ -26,7 +26,7 @@ import { isSampleLocation,resolveSampleMoment,SAMPLE_LOCATIONS } from '../sample
 import { createTrialPhoto,TRIAL_DATE,TRIAL_TIME } from '../trialOrderFixture'
 import { suggestedObserverHeading } from '../skyImmersiveData'
 import { wrapWorkshopHeading, clampWorkshopPitch } from '../skyWorkshopMath'
-import { frameForTrim, frameSizeLabel, recommendFrame, naturalCompositionAspect, isSellableFrame } from '../frameCatalog'
+import { frameForTrim, frameSizeLabel, naturalCompositionAspect, isSellableFrame } from '../frameCatalog'
 import { safePhotoFit } from '../frameComposition'
 import './FrameComposition.css'
 import { makePhysicalView } from '../physicalStarView'
@@ -56,6 +56,7 @@ import './CinematicShowroom.css'
 import { CinematicSkyScanner } from '../components/CinematicSkyScanner'
 import './CinematicSkyScanner.css'
 import './FinalStudioPolish.css'
+import './CustomerReview.css'
 
 // Shared, independently dismissible disclosure for the sky and showroom counts.
 function StarCountHelp({view,manual}:{view:ReturnType<typeof makePhysicalView>;manual:boolean}){
@@ -167,7 +168,7 @@ function WizardLoader({phase}: {phase:AstronomyPhase}) {
   </div>
 }
 
-export function ExperiencePage() {
+export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const [stage,setStage]=useState<Stage>('welcome')
   const [starRevealPlaying,setStarRevealPlaying]=useState(false)
   const [starRevealId,setStarRevealId]=useState(0)
@@ -184,7 +185,7 @@ export function ExperiencePage() {
   },[starRevealPlaying,starRevealId,stage])
   const [assisted,setAssisted]=useState(false)
   const [openRelight,setOpenRelight]=useState(false)
-  const physicalInspector=new URLSearchParams(window.location.search).get('physicalInspector')==='1'
+  const physicalInspector=ownerMode&&new URLSearchParams(window.location.search).get('physicalInspector')==='1'
   const trialPhotoMode=new URLSearchParams(window.location.search).get('trial')==='1'
   const trialSampleStarted=useRef(false)
   const [physicalOnly,setPhysicalOnly]=useState(true)
@@ -431,6 +432,7 @@ export function ExperiencePage() {
             photoBytes:restoredPhoto.size,prepared:Boolean(loaded.foreground)}),
         })
         setStage('home')
+        setDraftNotice('Your privately saved design is open. You can continue editing.')
       }catch(cause){
         if(active)setRestoreError(cause instanceof Error?cause.message:'Could not reopen your design.')
       }finally{if(active)setRestoreBusy(false)}
@@ -784,6 +786,7 @@ export function ExperiencePage() {
    * Moving forward routes to the closest missing prerequisite when needed. */
   function goToChapter(index:ChapterIndex){
     if(polishSwitchBusy.current)return
+    if(orderBusy||saveBusy||simulationBusy){setChapterNotice('Please finish saving or preparing this design before editing.');return}
     if(restoreBusy){
       setChapterNotice('Your saved design is still opening. Try again once it is ready.')
       return
@@ -799,7 +802,7 @@ export function ExperiencePage() {
     const destination=chapterDestination(index,{
       hasPhoto:Boolean(photo),
       hasDimensions:Boolean(dimensions),
-      detectionReady:Boolean(detected || detectorError || cutoutUrl || savedDesign),
+      detectionReady:Boolean(detected || detectorError || cutoutUrl || savedDesign || design.astronomy),
       placement,hasForeground:Boolean(cutoutUrl),skyCurrent:hasCurrentSky,
     })
     if(stage==='refine' && destination.stage!=='refine' &&
@@ -898,14 +901,16 @@ export function ExperiencePage() {
   const frameQuote=frameQuoteFor(frameQuotes,finish)
   const frameVariant=frameForTrim(design.physicalArtwork.widthMm,design.physicalArtwork.heightMm,finish)
   const frameLabel=frameSizeLabel(Number((design.physicalArtwork.widthMm/25.4).toFixed(2)),Number((design.physicalArtwork.heightMm/25.4).toFixed(2)))
-  const recommendedFrame=dimensions?recommendFrame(naturalCompositionAspect(dimensions.width/dimensions.height,placement,skyPercent),finish):null
-  const frameMatchesRecommendation=frameVariant?.id===recommendedFrame?.id&&Boolean(recommendedFrame)
+  const supportedOrder=isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)
+  const orderBlockReason=!supportedOrder?'Choose an available frame size and finish.':displayedPhysicalLedCount===0?'Select at least one illuminated star before ordering.':!photo||!design.astronomy||(placement==='within'&&!cutoutUrl)?'Complete your photograph and night sky first.':null
+  const reviewBusy=orderBusy||saveBusy||restoreBusy||simulationBusy
   const orderPreferences:OrderPreferences={
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
       ...(placement==='within'&&horizonDarkness>0?{horizonDarkness}:{}),
       ...(placement==='within'&&reflectionDarkness>0?{reflectionDarkness,reflectionProtectCenter}:{}),
       ...(placement==='within'&&subjectProtectionMask?{subjectProtectionMask}:{}),
+      ...(relightingStyle?{photoSource:'relit' as const,relightingStyle}:{}),
   }
   const snapshotSignature=designSnapshotSignature({design:activeDesign,preferences:orderPreferences,
     photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
@@ -915,7 +920,7 @@ export function ExperiencePage() {
     physicalStarOverrides:activeDesign.physicalStarOverrides,
     preferences:orderPreferences,photo:photo?.name,photoSize:photo?.size,cutoutUrl})
   // A packet without the server-issued saved Design ID cannot be matched to Etsy.
-  const currentOrder=preparedOrder?.key===orderKey&&savedCurrent&&
+  const currentOrder=!customFrame&&preparedOrder?.key===orderKey&&savedCurrent&&
     preparedOrder.packet.manifest.reference===savedDesign?.receipt.designId
     ?preparedOrder.packet:null
   const selectedEtsyListing=etsyListingForFinish(finish,{
@@ -933,6 +938,7 @@ export function ExperiencePage() {
   async function saveDesignNow():Promise<SavedDesignReceipt|null>{
     if(customFrame){setSaveError('Return to the supported frame before saving an order-ready design.');return null}
     if(savedCurrent&&savedDesign)return savedDesign.receipt
+    if(saveBusy)return null
     if(!photo||!design.astronomy||!design.moment.location){
       setSaveError('Finish your night sky before saving.')
       return null
@@ -959,7 +965,8 @@ export function ExperiencePage() {
       window.history.replaceState(null,'',privateDesignLink(window.location.href,receipt))
       return receipt
     }catch(cause){
-      setSaveError(cause instanceof Error?cause.message:'Unable to save your design.')
+      console.warn('Design save failed',cause instanceof Error?cause.name:'Unknown error')
+      setSaveError('We could not save your design. Your current choices are still here. Please retry; no purchase was made.')
       return null
     }finally{setSaveBusy(false)}
   }
@@ -971,7 +978,7 @@ export function ExperiencePage() {
       if(copiedTimeout.current!==null)window.clearTimeout(copiedTimeout.current)
       copiedTimeout.current=window.setTimeout(()=>setCopied(null),3400)
     }catch{
-      if(kind==='link')setSaveError('Copy failed. Try copying this page address from your browser.')
+      if(kind==='link')setSaveError('Copy failed. Select the private editing link below and copy it manually.')
       else setOrderError('Could not copy automatically. Select the Design ID shown below and copy it, then paste it into Etsy.')
     }
   }
@@ -979,6 +986,7 @@ export function ExperiencePage() {
   async function buildOrderPacket():Promise<SavedDesignReceipt|null>{
     if(customFrame){setOrderError('Custom frame configurations are preview-only until manufacturing and Etsy pricing are approved.');return null}
     if(currentOrder)return savedDesign?.receipt??null
+    if(orderBusy||saveBusy||restoreBusy)return null
     if(!photo)return null
     if(!isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)){
       setOrderError('This frame size or finish is not available for Etsy ordering. Choose an available frame first.');return null
@@ -1026,6 +1034,7 @@ export function ExperiencePage() {
 
   async function simulateEtsyPurchase(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
+    if(!ownerMode)return
     if(customFrame){setSimulationError('Custom frames are not yet enabled for manufacturing.');return}
     if(simulationBusy||orderBusy||saveBusy)return
     const adminKey=simulationKey.trim()
@@ -1150,6 +1159,7 @@ export function ExperiencePage() {
       </nav>
     </header>
     <main id="at-workshop-main" tabIndex={-1} className="at-main" ref={mainRef} data-workshop-stage={stage}>
+      {ownerMode&&<p className="at-chapter-notice">Owner test workshop · simulated orders only. <a href="/">Open customer workshop</a></p>}
       {draftNotice&&<div className="at-local-draft-info" role="status">
         <span>✓ {draftNotice}</span>
         <button type="button" onClick={()=>setDraftNotice('')} aria-label="Dismiss local draft notice">×</button>
@@ -1158,7 +1168,7 @@ export function ExperiencePage() {
       {chapterNotice&&<p role="status" className="at-chapter-notice">{chapterNotice}</p>}
       {restoreBusy&&<p role="status" className="at-design-notice">Opening your private saved design…</p>}
       {restoreError&&<div className="at-design-notice" role="alert">
-        Could not open saved design: {restoreError}
+        We could not open this private design. Check that you have the full editing link, or start a new design.
         <button type="button" onClick={()=>{window.history.replaceState(null,'',window.location.pathname);setRestoreError('')}}>
           Start a new design</button>
       </div>}
@@ -1167,7 +1177,7 @@ export function ExperiencePage() {
           <span className="at-kicker">WELCOME TO THE NIGHT ATELIER</span>
           <h1>Every moment<br/>has <em>its own sky.</em></h1>
           <p>A photograph to remember. The real stars from that very night.
-            Together, we’ll make something worth keeping.</p>
+            Create a framed print with up to 24 individually illuminated stars.</p>
           <div className="at-welcome-caption"><span>01 / BEGIN WITH A PHOTOGRAPH</span>
             <span>02 / WE’LL FIND YOUR SKY</span><span>03 / MAKE IT YOURS</span></div>
           <div className="at-welcome-actions">
@@ -1728,7 +1738,7 @@ export function ExperiencePage() {
                 Compare against the physical printed proof.</small>
             </section>}
             </>}
-            <p className="at-home-render-note">Selected LED stars gently twinkle independently; printed stars stay visible when the lights are off. The recessed glazing, print and rear structure are illustrative; actual materials, brightness and internal clearances require prototype verification.</p>
+            <p className="at-home-render-note">Selected stars gently twinkle; other stars are printed. Illustrative preview: final materials, depth and brightness may differ.</p>
           </div>
           <aside className="at-home-right">
             <div className="at-home-spec">
@@ -1738,51 +1748,66 @@ export function ExperiencePage() {
                 standardLabel={id=>{const quote=frameQuoteFor(frameQuotes,id);return quote?.mode==='catalog'&&quote.priceCents!=null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(quote.priceCents/100)+' · Orderable':'Orderable · Price on Etsy'}}
                 recommended={suggestedOpening} busy={orderBusy||saveBusy||restoreBusy||simulationBusy}
                 onSelect={id=>{
-                  if(customFrame){setCustomFrame({...customFrame,profile:id});return}
                   if(id==='walnut'||id==='ebony'){
+                    setCustomFrame(null);
                     const choice=WOOD_OPTIONS.find(option=>option.id===id)
                     if(choice){setFinish(choice.id);setRoom(choice.scene)}
                     return
                   }
+                  if(customFrame){setCustomFrame({...customFrame,profile:id});return}
                   setCustomPhotoFit(photoFit)
                   setCustomFrame({...initialCustomFrame(naturalAspect,finish),profile:id})
                 }}
                 onStart={()=>{setCustomPhotoFit(photoFit);setCustomFrame(initialCustomFrame(naturalAspect,finish))}} onChange={setCustomFrame} onReset={()=>setCustomFrame(null)}/>
               <div className="at-frame-catalog-summary">
-                <span className="at-kicker">{customFrame?'CUSTOM ARTWORK OPENING':'RECOMMENDED FRAME SIZE'}</span>
+                <span className="at-kicker">{customFrame?'CUSTOM ARTWORK OPENING':'ARTWORK SIZE'}</span>
                 <strong>{customFrame?frameSizeLabel(customFrame.width,customFrame.height):frameLabel}</strong>
-                <small>{customFrame?previewAspect.toFixed(3)+':1 aspect ratio · Preview only':(design.framePresetId==='11x14'?'11:14 portrait aspect ratio':frameAspect.toFixed(3)+':1 aspect ratio')+' · '+(frameMatchesRecommendation?'Best available size':'Review this legacy size')}</small>
+                <small>{customFrame?'Custom size · Preview only':supportedOrder?'Standard artwork opening':'This restored size is not available to order'}</small>
                 <small>Whole photo preserves the image with dark print margins if needed. Fill frame crops without stretching.</small>
                 <div className="at-fit-list">{photoFits.map(item=><button key={item.id} type="button" aria-pressed={previewFit===item.id}
-                  disabled={orderBusy||saveBusy} className={previewFit===item.id?'is-selected':''} onClick={()=>customFrame?setCustomPhotoFit(item.id):setPhotoFit(item.id)}>{item.label}</button>)}</div>
+                  disabled={reviewBusy} className={previewFit===item.id?'is-selected':''} onClick={()=>customFrame?setCustomPhotoFit(item.id):setPhotoFit(item.id)}>{item.label}</button>)}</div>
                 <small>{customFrame?'Custom fit changes preview stars only.':'Changing fit updates the visible stars and LED selection. Review before saving.'}</small>
               </div>
               <button type="button" className="at-home-back"
-                onClick={()=>{setCustomFrame(null);setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
+                disabled={reviewBusy} onClick={()=>{setCustomFrame(null);goToChapter(3)}}>
                 ← Adjust my sky and perspective
               </button>
             </div>
             {customFrame?<div className="at-customer-order"><strong>Custom design preview</strong><p>Additional supplier styles, custom sizes and mats are not yet available to order. Your standard design remains intact.</p><button className="at-primary at-wide" type="button" onClick={()=>setCustomFrame(null)}>Return to orderable frame</button></div>:<div className="at-customer-order">
-              <span className="at-kicker">YOUR KEEPSAKE / COMPLETE YOUR DESIGN</span>
-              <div className="at-order-led-count">
-                <strong>{displayedPhysicalLedCount} physical LED stars</strong>
-                <span>This exact count is saved for manufacturing.</span>
+              <span className="at-kicker">YOUR KEEPSAKE / FINAL REVIEW</span>
+              <h2 className="at-review-heading">Review your keepsake</h2>
+              <p className="at-review-intro">Check your framed preview and these choices before ordering. You can still make changes.</p>
+              <div className="at-review-summary" aria-label="Your design summary">
+                <div className="at-review-photo">
+                  <img src={photoUrl} alt="Your selected photograph"/>
+                  <div><strong>{placement==='within'?'Sky woven into your photo':'Sky above your photo'}</strong>
+                    <button type="button" disabled={reviewBusy} onClick={()=>goToChapter(1)}>Edit photograph &amp; composition</button></div>
+                </div>
+                <dl>
+                  <div><dt>Your moment</dt><dd>{activeDesign.moment.date} · {activeDesign.moment.exactTimeUnknown?'Time unknown':activeDesign.moment.time??'Time not specified'}<small>{activeDesign.moment.location?.displayName??chosenName}{activeDesign.moment.location?.timeZoneId?' · '+activeDesign.moment.location.timeZoneId:''}</small><button type="button" disabled={reviewBusy} onClick={()=>goToChapter(2)}>Edit moment</button></dd></div>
+                  <div><dt>Frame &amp; artwork</dt><dd>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak'}<small>{frameLabel} · {photoFits.find(item=>item.id===photoFit)?.label??'Whole photo'} · No mat</small><button type="button" disabled={reviewBusy} onClick={()=>document.querySelector('.at-custom-frame')?.scrollIntoView({block:'start',behavior:'auto'})}>Edit frame</button></dd></div>
+                  <div className="at-order-led-count"><dt>Illuminated stars</dt><dd><strong>{displayedPhysicalLedCount} physical LED stars</strong><small>Other stars remain printed.</small><button type="button" disabled={reviewBusy} onClick={()=>goToChapter(3)}>Edit your sky</button></dd></div>
+                  <div><dt>Price</dt><dd>{frameQuote?.mode==='catalog'&&supportedOrder?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(frameQuote.priceCents/100):'Price on Etsy'}<small>Confirm the final total and delivery on Etsy.</small></dd></div>
+                </dl>
               </div>
+              {orderBlockReason&&<p className="at-review-warning" role="status">{orderBlockReason}</p>}
               <label htmlFor="at-order-inscription">A short inscription (optional)</label>
               <input id="at-order-inscription" type="text" maxLength={65}
-                disabled={orderBusy||saveBusy}
+                disabled={reviewBusy}
                 value={inscription} placeholder="e.g. The night our story began"
                 onChange={event=>setInscription(event.target.value)}/>
-              <button type="button" className="at-outline at-wide" disabled={saveBusy||restoreBusy} aria-busy={saveBusy} data-saved={savedCurrent?'true':undefined}
+              <button type="button" className="at-outline at-wide" disabled={reviewBusy||savedCurrent} aria-busy={saveBusy} data-saved={savedCurrent?'true':undefined}
                 onClick={()=>void saveDesignNow()}>
-                {saveBusy?'Saving draft…':savedCurrent?'✓ Draft saved':'Save draft for later'}
+                {saveBusy?'Saving design…':savedCurrent?'✓ Design saved for later':'Save design for later'}
               </button>
+              {savedCurrent&&<p className="at-review-state" role="status">Your design is saved privately. No purchase has been made.</p>}
+              {savedDesign&&!savedCurrent&&<p className="at-review-state" role="status">You have unsaved changes. Save again to keep this version.</p>}
               {saveError&&<p role="alert" className="at-error">{saveError}</p>}
               {!currentOrder&&<button type="button" className="at-primary at-wide"
-                disabled={orderBusy||saveBusy||restoreBusy} aria-busy={orderBusy} onClick={()=>void buildOrderPacket()}>
+                disabled={reviewBusy||Boolean(orderBlockReason)} aria-busy={orderBusy} onClick={()=>void buildOrderPacket()}>
                 {orderBusy?<><span className="at-order-button-spinner" aria-hidden="true"/>
                   Preparing your keepsake…</>:
-                  <>Save design &amp; prepare Etsy order <span aria-hidden="true">✦</span></>}
+                  <>Prepare Etsy order <span aria-hidden="true">✦</span></>}
               </button>}
               {orderBusy&&<div className="at-order-preparing" role="status" aria-live="polite">
                 <span className="at-order-preparing-orbit" aria-hidden="true">✦</span>
@@ -1793,10 +1818,8 @@ export function ExperiencePage() {
                   <small>{orderPreparingStep==='save'?'Keeping your original photo and frame details together.':
                     orderPreparingStep==='render'?'Including your selected illuminated stars and production references.':
                     'Almost there. Your Etsy Design ID will appear when everything is saved.'}</small>
-                  <div className="at-order-preparing-track" aria-hidden="true">
-                    <span style={{width:orderPreparingStep==='save'?'24%':
-                      orderPreparingStep==='render'?'65%':'89%'}}/>
-                  </div>
+                  <div className="at-order-preparing-track at-review-progress" aria-label="Preparing order" role="progressbar"><span/></div>
+                  <small>Step {orderPreparingStep==='save'?1:orderPreparingStep==='render'?2:3} of 3</small>
                 </div>
               </div>}
               {!currentOrder&&<small className="at-order-intro-note">
@@ -1806,10 +1829,10 @@ export function ExperiencePage() {
               {orderError&&<p role="alert" className="at-error">{orderError}</p>}
               {currentOrder&&<div className="at-ready-packet at-etsy-simple" role="status">
                 <div className="at-order-ready-heading">
-                  <strong>✓ Your design is saved!</strong>
+                  <strong>✓ Ready for Etsy</strong>
                   <small>{currentOrder.manifest.manufacturing?.selectedPhysicalStars}
-                    {' '}physical LED stars are frozen in your manufacturing files.
-                    Two steps remain to order on Etsy — no file upload needed.</small>
+                    {' '}illuminated stars included. Your design is saved, but not purchased.
+                    Follow the two steps below — no photo upload on Etsy.</small>
                 </div>
                 <div className="at-etsy-handoff-step">
                   <span className="at-etsy-handoff-number">01</span>
@@ -1853,7 +1876,7 @@ export function ExperiencePage() {
                 <small className="at-etsy-unpaid-note">This design is saved, not purchased.
                   We'll connect your Etsy order to it once payment is confirmed using
                   the same Design ID.</small>
-                <details className="at-maker-backup">
+                {ownerMode&&<details className="at-maker-backup">
                   <summary>Optional · Keep a copy of your complete design files</summary>
                   <p>Your files are already saved securely for our workshop.
                     This download is just an optional personal backup, not something
@@ -1861,9 +1884,9 @@ export function ExperiencePage() {
                   <button type="button" onClick={()=>downloadFile(currentOrder.zip,
                     currentOrder.manifest.reference+'-maker-packet.zip')}>
                     Download complete design backup (ZIP)</button>
-                </details>
+                </details>}
               </div>}
-              <div className="at-owner-simulate">
+              {ownerMode&&<div className="at-owner-simulate">
                 <span className="at-kicker">OWNER TESTING · NO PAYMENT</span>
                 <button type="button" className="at-owner-simulate-toggle"
                   disabled={simulationBusy||orderBusy||saveBusy||restoreBusy}
@@ -1908,19 +1931,22 @@ export function ExperiencePage() {
                       Open this test work order in Production Studio ↗
                     </a>
                   </div>}
-              </div>
-              {savedCurrent&&savedDesign&&<details className="at-saved-design at-saved-design-private">
+              </div>}
+              {savedCurrent&&savedDesign&&<details className="at-saved-design at-saved-design-private" open>
                 <summary>Keep editing later · private reopening link</summary>
                 <strong>Saved design: {savedDesign.receipt.designId}</strong>
                 <p>Keep this link private. It lets you reopen and edit the design
                   but is not the code to paste into Etsy.</p>
                 <button type="button" className="at-outline" onClick={()=>
-                  void copyWithFeedback(privateDesignLink(window.location.href,savedDesign.receipt),'link')}>
+                  void copyWithFeedback(privateDesignLink(window.location.origin+'/',savedDesign.receipt),'link')}>
                   {copied==='link'?'✓ Private link copied!':'Copy private editing link'}
                 </button>
                 {copied==='link'&&<span className="at-copy-confirmation" role="status">
                   <span aria-hidden="true">✓</span> Private editing link copied.
                 </span>}
+                <label className="at-private-link-label">Private editing link
+                  <input readOnly value={privateDesignLink(window.location.origin+'/',savedDesign.receipt)} onFocus={event=>event.currentTarget.select()} aria-label="Private editing link" />
+                </label>
                 <small>Changing choices and saving again creates a new Design ID.
                   Anyone with the private link can reopen your design.</small>
               </details>}
@@ -1929,7 +1955,7 @@ export function ExperiencePage() {
         </div>
       </section>}
     </main>
-    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER · PREVIEW</span></footer>
+    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER</span></footer>
     {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle} initialRelightOpen={openRelight}
       onUseRelit={useRelitPhoto} onRestoreOriginal={restoreOriginalPhoto}
       initialMask={savedAlpha} initialDarkness={horizonDarkness} initialReflection={reflectionDarkness}

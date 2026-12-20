@@ -1,0 +1,99 @@
+"""Run the actual customer studio with a synthetic local draft; no real API writes.
+Screenshots and assertions cover the Day 3 review and frame selection on desktop/mobile.
+"""
+from pathlib import Path
+import subprocess
+import time
+import urllib.request
+from playwright.sync_api import sync_playwright, expect
+
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/"visual-test-results"
+OUT.mkdir(exist_ok=True)
+URL="http://127.0.0.1:4173"
+server=subprocess.Popen(["npm","exec","--","vite","--host","127.0.0.1","--port","4173","--strictPort"],cwd=ROOT)
+try:
+    for _ in range(60):
+        try:
+            with urllib.request.urlopen(URL,timeout=1): break
+        except OSError: time.sleep(1)
+    else: raise RuntimeError("Vite did not start")
+    with sync_playwright() as p:
+        browser=p.chromium.launch(args=["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        page=browser.new_page(viewport={"width":1440,"height":1000},reduced_motion="reduce")
+        errors=[]
+        page.on("pageerror",lambda error: errors.append(str(error)))
+        # Isolated local app: no live API, no provider, no payment.
+        def intercept(route):
+            url=route.request.url
+            if url.startswith(URL) and "/api/" not in url: route.continue_()
+            else: route.fulfill(status=503,content_type="application/json",body='{"error":"Offline synthetic browser test"}')
+        page.route("**/*",intercept)
+        page.goto(URL)
+        expect(page.get_by_role("button",name="Upload your photograph",exact=False)).to_be_visible(timeout=20000)
+        page.screenshot(path=str(OUT/"day3-01-welcome.png"),animations="disabled")
+        # Seed the same IndexedDB format used by real customer resume.
+        page.evaluate("""async () => {
+          const {writeLocalWorkshopDraft}=await import('/src/localWorkshopDraft.ts');
+          const {createTrialPhoto,fallbackTrialStars,fallbackTrialCalculation,TRIAL_DATE,TRIAL_TIME}=await import('/src/trialOrderFixture.ts');
+          const {INITIAL_DESIGN_SPEC}=await import('/src/designSpec.ts');
+          const {SAMPLE_LOCATIONS,resolveSampleMoment}=await import('/src/sampleLocationFallback.ts');
+          const photo=await createTrialPhoto();
+          const selected=SAMPLE_LOCATIONS[0];
+          const moment=resolveSampleMoment(TRIAL_DATE,TRIAL_TIME,false,selected);
+          const stars=fallbackTrialStars();
+          const design={...INITIAL_DESIGN_SPEC,moment,photoAspectRatio:4/3,stars,displayStars:stars,astronomy:fallbackTrialCalculation(moment.utcDateTime)};
+          await writeLocalWorkshopDraft({version:1,savedAtMs:Date.now(),photo,design,stage:'home',dimensions:{width:3600,height:2700},placement:'above',detected:null,cutout:null,savedAlpha:null,showMask:true,date:TRIAL_DATE,time:TRIAL_TIME,unknownTime:false,query:selected.displayName,selected,offline:false,heading:180,pitch:18,fov:105,skyPercent:42,photoFit:'fit',atmosphericGlow:true,skyTone:'natural',lightsOn:true,finish:'walnut',room:'warm',inscription:'Synthetic browser test'});
+        }""")
+        page.reload()
+        review=page.locator(".at-customer-order")
+        expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible(timeout=30000)
+        expect(review.get_by_text("Chicago, Illinois",exact=False)).to_be_visible()
+        expect(review.locator(".at-review-summary")).to_contain_text("Two-tone walnut")
+        expect(review.locator("#at-order-inscription")).to_have_value("Synthetic browser test")
+        expect(page.locator(".at-owner-simulate")).to_have_count(0)
+        expect(page.locator(".at-maker-backup")).to_have_count(0)
+        expect(page.locator(".at-preview-collection")).not_to_have_attribute("open","")
+        page.locator(".at-customer-order").screenshot(path=str(OUT/"day3-02-review.png"),animations="disabled")
+        page.locator(".at-preview-collection summary").click()
+        expect(page.locator(".at-catalog-grid button")).to_have_count(26)
+        page.locator(".at-custom-profiles button").filter(has_text="Silver").first.click()
+        expect(review.get_by_text("Custom design preview",exact=True)).to_be_visible()
+        expect(review.get_by_role("button",name="Prepare Etsy order",exact=False)).to_have_count(0)
+        page.screenshot(path=str(OUT/"day3-03-custom-preview.png"),animations="disabled")
+        review.get_by_role("button",name="Return to orderable frame").click()
+        expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible()
+        page.locator(".at-custom-profiles button").filter(has_text="Ultra deep matte black").first.click()
+        expect(review.locator(".at-review-summary")).to_contain_text("Matte black")
+        # A restored above-photo draft can revisit its sky without re-running detection.
+        review.get_by_role("button",name="Edit your sky").click()
+        expect(page.locator("[data-workshop-stage=preview]")).to_be_visible(timeout=20000)
+        page.get_by_role("button",name="Chapter 5: YOUR KEEPSAKE").click()
+        expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible()
+        expect(review.locator(".at-review-summary")).to_contain_text("Matte black")
+        # Mock a failed save, then a successful receipt (no real backend request).
+        save=review.get_by_role("button",name="Save design for later")
+        save.click()
+        expect(review.get_by_role("alert")).to_contain_text("Please retry",timeout=20000)
+        page.route("**/api/designs",lambda route: route.fulfill(status=200,content_type="application/json",body='{"designId":"SK-0123456789ABCDEF","accessKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","createdAtUtc":"2026-12-19T00:00:00Z","status":"SAVED_UNPAID"}'))
+        save.click()
+        expect(review.get_by_text("Your design is saved privately.",exact=False)).to_be_visible(timeout=20000)
+        expect(review.get_by_role("textbox",name="Private editing link")).to_be_visible()
+        expect(review.get_by_role("link",name="Continue to Etsy",exact=False)).to_have_count(0)
+        review.locator("#at-order-inscription").fill("Edited synthetic design")
+        expect(review.get_by_text("You have unsaved changes.",exact=False)).to_be_visible()
+        expect(review.get_by_role("button",name="Save design for later")).to_be_enabled()
+        if page.locator(".at-preview-collection").get_attribute("open") is not None:
+            page.locator(".at-preview-collection summary").click()
+        page.set_viewport_size({"width":390,"height":844})
+        review.scroll_into_view_if_needed()
+        page.screenshot(path=str(OUT/"day3-04-mobile-review.png"),animations="disabled")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),"Mobile horizontal overflow"
+        assert not errors, errors
+        page.wait_for_timeout(500)
+        page.goto(URL+"/owner/workshop")
+        expect(page.get_by_role("button",name="Simulate Etsy Purchase",exact=False)).to_be_visible(timeout=30000)
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=15)

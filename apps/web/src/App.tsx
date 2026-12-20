@@ -7,6 +7,7 @@ import './App.css'
 // route internal operations separately under the owner-only admin screen.
 export default function App() {
   if(window.location.pathname === '/trial-order')return <TrialOrderLab />
+  if(window.location.pathname === '/owner/workshop')return <ExperiencePage ownerMode />
   return window.location.pathname === '/admin/production'
     ? <ProductionDashboardPage />
     : <ExperiencePage />

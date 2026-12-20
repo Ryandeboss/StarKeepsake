@@ -941,9 +941,25 @@ test('product zoom eases without rebuilding artwork and GPU yaw follows CSS drag
 
 test('all supplier styles are visible without opening custom dimensions',()=>{
  const controls=file('../src/components/CustomFrameControls.tsx')
- assert.match(controls,/SUPPLIER_PROFILES.filter\(p=>p.depthIn>=1.5\)/)
+ assert.match(controls,/SUPPLIER_PROFILES.filter\(p=>p.depthIn>=1.5&&p.id!=='walnut'&&p.id!=='ebony'\)/)
+ assert.match(controls,/className="at-preview-collection"/)
  assert.match(controls,/SUPPLIER_PROFILES.filter\(p=>p.depthIn<1.5\)/)
  assert.ok(controls.indexOf('Deep &amp; ultra-deep frames')<controls.indexOf('!value?<button'))
  assert.match(studio,/setCustomFrame\(\{\.\.\.initialCustomFrame\(naturalAspect,finish\),profile:id\}\)/)
  assert.match(studio,/previewMaterial=\{customGeometry\?\.profile.previewMaterial\}/)
+})
+
+test('Day 3 customer review has one final summary, guarded order action and private save recovery',()=>{
+ assert.match(studio,/Review your keepsake/)
+ assert.match(studio,/aria-label="Your design summary"/)
+ assert.match(studio,/disabled=\{reviewBusy\|\|Boolean\(orderBlockReason\)\}/)
+ assert.match(studio,/const currentOrder=!customFrame&&/)
+ assert.match(studio,/Save design for later/)
+ assert.match(studio,/aria-label="Private editing link"/)
+ assert.match(studio,/photoSource:'relit' as const,relightingStyle/)
+ assert.match(studio,/\{ownerMode&&<div className="at-owner-simulate">/)
+ assert.match(studio,/\{ownerMode&&<details className="at-maker-backup">/)
+ assert.match(studio,/if\(!ownerMode\)return/)
+ assert.match(trialApp,/window.location.pathname === '\/owner\/workshop'/)
+ assert.match(dashboard,/href="\/owner\/workshop"/)
 })

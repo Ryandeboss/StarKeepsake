@@ -523,7 +523,7 @@ export function ProductionDashboardPage() {
               <h3>No orders to display</h3>
               <p>{orderCards.length?'Clear the filters to see other orders.':
                 'Finish a keepsake and click Simulate Etsy Purchase to create your first test work order.'}</p>
-              <a href="/">Open the keepsake builder ↗</a>
+              <a href="/owner/workshop">Open the owner test workshop ↗</a>
             </div>}
           </>:<div className="studio-order-workspace" id="studio-work-order">
             <button type="button" className="studio-back-link" onClick={()=>{
@@ -668,7 +668,7 @@ export function ProductionDashboardPage() {
             </table>
           </div>:<div className="production-empty">
             <h3>No simulated purchases yet</h3>
-            <p>Finish a keepsake in <a href="/">the customer workshop</a>,
+            <p>Finish a keepsake in <a href="/owner/workshop">the owner test workshop</a>,
               then select <b>Simulate Etsy Purchase</b>. Only you can add
               test orders using your owner access key.</p>
           </div>}
