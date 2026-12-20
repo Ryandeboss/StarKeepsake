@@ -217,7 +217,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const [showPolishGuide,setShowPolishGuide]=useState(true)
   const [showPerspectiveGuide,setShowPerspectiveGuide]=useState(true)
   const [date,setDate]=useState('')
-  const [time,setTime]=useState('21:00')
+  const [time,setTime]=useState('')
   const [unknownTime,setUnknownTime]=useState(false)
   const [query,setQuery]=useState('')
   const [candidates,setCandidates]=useState<LocationCandidate[]>([])
@@ -252,7 +252,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const [copied,setCopied]=useState<'link'|'order'|'details'|null>(null)
   const copiedTimeout=useRef<number|null>(null)
   const [restoreBusy,setRestoreBusy]=useState(()=>Boolean(parseDesignLink(window.location.hash)))
-  const [restoreError,setRestoreError]=useState('')
+  const [restoreError,setRestoreError]=useState(()=>{const params=new URLSearchParams(window.location.hash.slice(1));return (params.has('design')||params.has('key'))&&!parseDesignLink(window.location.hash)?'Invalid editing link':''})
   const [savedDesign,setSavedDesign]=useState<{receipt:SavedDesignReceipt;signature:string}|null>(null)
   const [preparedOrder,setPreparedOrder]=useState<{
     key:string;packet:Awaited<ReturnType<typeof createCustomerPacket>>
@@ -261,6 +261,11 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const [chapterNotice,setChapterNotice]=useState<string|null>(null)
   const [dragging,setDragging]=useState(false)
   const [photoDecodeBusy,setPhotoDecodeBusy]=useState(false)
+  const [uploadError,setUploadError]=useState('')
+  const uploadVersion=useRef(0)
+  const [reopenLink,setReopenLink]=useState('')
+  const [reopenOpen,setReopenOpen]=useState(false)
+  const [reopenInputError,setReopenInputError]=useState('')
   const upload=useRef<HTMLInputElement>(null)
   const photoObject=useRef('')
   const overlayObject=useRef('')
@@ -270,6 +275,13 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const lookupVersion=useRef(0)
   const detectionOnDecode=useRef(true)
   const [draftReady,setDraftReady]=useState(()=>Boolean(parseDesignLink(window.location.hash)))
+  const savedMoment=design.moment
+  const resolvedLocation=savedMoment.location
+  const skyMatchesMoment=Boolean(design.astronomy&&resolvedLocation&&selected&&
+    savedMoment.date===date&&savedMoment.exactTimeUnknown===unknownTime&&
+    (unknownTime||savedMoment.time===time)&&
+    Math.abs(resolvedLocation.latitude-selected.latitude)<.000001&&
+    Math.abs(resolvedLocation.longitude-selected.longitude)<.000001)
   const atIndex=stage==='welcome'||stage==='detecting'?0:stage==='choice'||stage==='refine'?1:
     stage==='moment'||stage==='calculating'?2:stage==='home'?4:3
   const {mainRef,capturePhotoTransition}=useChapterMotion(stage,atIndex,photoUrl,draftReady)
@@ -418,7 +430,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
         setFinish(p.finish)
         setInscription(p.inscription)
         setDate(d.moment.date)
-        setTime(d.moment.time??'21:00')
+        setTime(d.moment.time??'')
         setUnknownTime(d.moment.exactTimeUnknown)
         const loc=d.moment.location
         if(loc){
@@ -558,12 +570,12 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
     }
     const currentSignature=designSnapshotSignature({design:activeDesign,preferences,
       photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
-    if(savedDesign.signature===currentSignature)return
+    if(skyMatchesMoment&&savedDesign.signature===currentSignature)return
     const current=parseDesignLink(window.location.hash)
     if(current?.designId===savedDesign.receipt.designId)
       window.history.replaceState(null,'',window.location.pathname+window.location.search)
   },[draftReady,restoreBusy,savedDesign,placement,heading,pitch,fov,skyPercent,
-      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,relightingStyle])
+      photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,relightingStyle,skyMatchesMoment])
 
   async function discardLocalDraft(){
     if(!window.confirm('Discard this local photo and all unsaved workshop changes? A separately saved design link will still work.'))return
@@ -608,89 +620,81 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   }
 
   function openPhotoReplacement(){
-    if(stage==='refine' && !window.confirm('Leave the horizon editor? Unsaved brush or lasso changes will be lost.'))return
-    if(stage==='calculating')astronomyVersion.current++
-    if(stage==='detecting'){
-      detectionVersion.current++ // Old detection cannot navigate away after the picker opens.
-      detectionOnDecode.current=false
-    }
-    setStage('welcome')
-    setPhotoDecodeBusy(false)
-    setChapterNotice('Choose a new photograph. Your current image stays here if you cancel the picker.')
-    window.scrollTo({top:0,behavior:'auto'})
+    if(orderBusy||saveBusy||simulationBusy||restoreBusy)return
     upload.current?.click()
   }
 
   async function acceptPhoto(file?:File) {
-    if(!file)return
-    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>MAX_PHOTO){
-      setError('Choose a JPG, PNG or WebP photograph smaller than 10 MB.')
+    if(!file||orderBusy||saveBusy||simulationBusy||restoreBusy)return
+    const uploadId=++uploadVersion.current
+    setUploadError('')
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size<=0||file.size>MAX_PHOTO){
+      setPhotoDecodeBusy(false)
+      setUploadError('Choose a JPG, PNG or WebP photograph up to 10 MB. Your current design has not changed.')
       return
     }
-    detectionVersion.current++
-    astronomyVersion.current++
-    lookupVersion.current++
-    setIsSearching(false)
-    detectionOnDecode.current=true
-    if(photoObject.current)URL.revokeObjectURL(photoObject.current)
-    if(overlayObject.current)URL.revokeObjectURL(overlayObject.current)
-    if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
-    const url=URL.createObjectURL(file)
-    photoObject.current=url
-    overlayObject.current=''
-    cutoutObject.current=''
-    setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
-    setOpenRelight(false);setAssisted(false)
-    setPhotoUrl(url)
-    setOverlayUrl('')
-    setCutoutUrl('')
-    setSavedAlpha(null)
-    setHorizonDarkness(0)
-    setReflectionDarkness(0);setReflectionProtectCenter(false);setSubjectProtectionMask('')
-    setDimensions(null)
-    setDetected(null)
-    setPlacement('above') // No positive sky detection yet: safer initial composition.
-    setPhotoFit('fit');setCustomFrame(null)
-    setCopied(null)
-    if(copiedTimeout.current!==null)window.clearTimeout(copiedTimeout.current)
-    setError('')
-    setChapterNotice(null)
-    setSelected(null)
-    setQuery('')
-    setCandidates([])
-    setDesign({...INITIAL_DESIGN_SPEC,stars:[],astronomy:null})
-    setPhysicalRestoreId(0)
-    setSavedDesign(null)
-    setSaveError('')
-    window.history.replaceState(null,'',window.location.pathname+window.location.search)
     setPhotoDecodeBusy(true)
-    setStage('welcome')
     try{
       const bitmap=await createImageBitmap(file)
-      const width=bitmap.width, height=bitmap.height
+      const width=bitmap.width,height=bitmap.height
       bitmap.close()
-      if(photoObject.current!==url)return
+      if(uploadId!==uploadVersion.current)return
+      if(width<1||height<1)throw Error('Empty photograph')
+      if(photo&&!window.confirm('Replace your photograph? Its sky cleanup and illuminated-star choices will reset. Your date, time, location and frame finish will be kept.'))return
+      // Do not invalidate existing work until the replacement is valid and confirmed.
+      detectionVersion.current++
+      astronomyVersion.current++
+      lookupVersion.current++
+      setIsSearching(false)
+      detectionOnDecode.current=true
+      if(photoObject.current)URL.revokeObjectURL(photoObject.current)
+      if(overlayObject.current)URL.revokeObjectURL(overlayObject.current)
+      if(cutoutObject.current)URL.revokeObjectURL(cutoutObject.current)
+      const url=URL.createObjectURL(file)
+      photoObject.current=url;overlayObject.current='';cutoutObject.current=''
+      setPhoto(file);setOriginalPhoto(file);setRelightingStyle(undefined)
+      setOpenRelight(false);setAssisted(false);setPhotoUrl(url)
+      setOverlayUrl('');setCutoutUrl('');setSavedAlpha(null)
+      setHorizonDarkness(0);setReflectionDarkness(0);setReflectionProtectCenter(false);setSubjectProtectionMask('')
+      setDetected(null);setDetectorError('');setPlacement('above')
+      setPhotoFit('fit');setCustomFrame(null);setCopied(null)
+      if(copiedTimeout.current!==null)window.clearTimeout(copiedTimeout.current)
+      setError('');setChapterNotice(null);setCandidates([])
       const ratio=Math.max(.35,Math.min(3,width/height))
-      // Retail product is the fixed 11×14 mounting panel, regardless of photo shape.
-      // Source image aspect affects fitting, never the physical frame geometry.
       const {physicalArtwork,regions}=getFrameLayout('11x14')
       setDimensions({width,height})
-      setPhotoDecodeBusy(false)
-      setDesign(current=>({...current,framePresetId:'11x14',photoAspectRatio:ratio,
-        physicalArtwork,regions,photo:{...current.photo,assetId:'local-photo',
+      setDesign({...INITIAL_DESIGN_SPEC,framePresetId:'11x14',photoAspectRatio:ratio,
+        physicalArtwork,regions,photo:{...INITIAL_DESIGN_SPEC.photo,assetId:'local-photo',
           fitMode:'contain',crop:FULL_PHOTO_CROP,positionMm:toRect(regions.engravingPhoto)},
-        customText:{...current.customText,positionMm:toRect(regions.text)},stars:[],astronomy:null}))
-      if(detectionOnDecode.current)await runDetection(url)
-    }catch(cause){
-      if(photoObject.current!==url)return
+        customText:{...INITIAL_DESIGN_SPEC.customText,positionMm:toRect(regions.text)},stars:[],astronomy:null})
+      setPhysicalRestoreId(0);setSavedDesign(null);setPreparedOrder(null)
+      setSaveError('');setOrderError('')
+      window.history.replaceState(null,'',window.location.pathname+window.location.search)
       setPhotoDecodeBusy(false)
-      setError(cause instanceof Error?cause.message:'The photograph could not be opened.')
-      setStage('welcome')
+      await runDetection(url)
+    }catch{
+      if(uploadId===uploadVersion.current)setUploadError('This photograph could not be opened. Try a different JPG, PNG or WebP file. Your previous work is unchanged.')
+    }finally{
+      if(uploadId===uploadVersion.current)setPhotoDecodeBusy(false)
     }
   }
 
+  function openPrivateLink(){
+    setReopenInputError('')
+    try{
+      const url=new URL(reopenLink.trim())
+      const receipt=parseDesignLink(url.hash)
+      if(url.origin!==window.location.origin||!receipt)throw Error('Invalid editing link')
+      if(photo&&!window.confirm('Open the saved design instead? Copy or save your current work first if you want to keep this version.'))return
+      const target=privateDesignLink(window.location.origin+'/',receipt)
+      if(window.location.pathname==='/'&&!window.location.search){
+        window.history.replaceState(null,'',target)
+        window.location.reload()
+      }else window.location.assign(target)
+    }catch{setReopenInputError('Paste the complete private editing link from this website, not just the Design ID.')}
+  }
+
   async function loadTrialSample(){
-    if(photo && !window.confirm('Replace this photo with the synthetic trial photograph?'))return
     try{
       const trial=await createTrialPhoto()
       await acceptPhoto(trial)
@@ -785,20 +789,13 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
    * Revisiting completed chapters keeps the selected photo, sky and finish.
    * Moving forward routes to the closest missing prerequisite when needed. */
   function goToChapter(index:ChapterIndex){
-    if(polishSwitchBusy.current)return
+    if(polishSwitchBusy.current||photoDecodeBusy)return
     if(orderBusy||saveBusy||simulationBusy){setChapterNotice('Please finish saving or preparing this design before editing.');return}
     if(restoreBusy){
       setChapterNotice('Your saved design is still opening. Try again once it is ready.')
       return
     }
-    const savedMoment=design.moment
-    const location=savedMoment.location
-    const hasCurrentSky=Boolean(design.astronomy && location && selected &&
-      savedMoment.date===date &&
-      savedMoment.exactTimeUnknown===unknownTime &&
-      (unknownTime || savedMoment.time===time) &&
-      Math.abs(location.latitude-selected.latitude)<.000001 &&
-      Math.abs(location.longitude-selected.longitude)<.000001)
+    const hasCurrentSky=skyMatchesMoment
     const destination=chapterDestination(index,{
       hasPhoto:Boolean(photo),
       hasDimensions:Boolean(dimensions),
@@ -864,6 +861,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
     if(!date){setError('Choose your special date.');return}
     if(!unknownTime&&!time){setError('Choose a time, or mark the exact time unknown.');return}
     if(!selected){setError('Choose your location from the search results before continuing.');return}
+    if(skyMatchesMoment){setStage('preview');return}
+    if(design.astronomy&&!window.confirm('Recalculate the sky for this new moment? Your previous sky orientation and selected lights will reset. Your photograph and frame will stay.'))return
     const version=++astronomyVersion.current
     setError('')
     setAstronomyPhase('moment')
@@ -902,8 +901,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const frameVariant=frameForTrim(design.physicalArtwork.widthMm,design.physicalArtwork.heightMm,finish)
   const frameLabel=frameSizeLabel(Number((design.physicalArtwork.widthMm/25.4).toFixed(2)),Number((design.physicalArtwork.heightMm/25.4).toFixed(2)))
   const supportedOrder=isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)
-  const orderBlockReason=!supportedOrder?'Choose an available frame size and finish.':displayedPhysicalLedCount===0?'Select at least one illuminated star before ordering.':!photo||!design.astronomy||(placement==='within'&&!cutoutUrl)?'Complete your photograph and night sky first.':null
-  const reviewBusy=orderBusy||saveBusy||restoreBusy||simulationBusy
+  const orderBlockReason=!supportedOrder?'Choose an available frame size and finish.':displayedPhysicalLedCount===0?'Select at least one illuminated star before ordering.':!photo||!skyMatchesMoment||(placement==='within'&&!cutoutUrl)?'Complete your photograph and confirm your night sky first.':null
+  const reviewBusy=orderBusy||saveBusy||restoreBusy||simulationBusy||photoDecodeBusy
   const orderPreferences:OrderPreferences={
     layout:placement,heading,pitch,fov,skyHeight:skyPercent,
     photoFit,tone:skyTone,glow:atmosphericGlow,finish,inscription:inscription.trim(),
@@ -914,7 +913,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   }
   const snapshotSignature=designSnapshotSignature({design:activeDesign,preferences:orderPreferences,
     photoBytes:photo?.size??0,prepared:Boolean(cutoutUrl)})
-  const savedCurrent=Boolean(savedDesign&&savedDesign.signature===snapshotSignature)
+  const savedCurrent=Boolean(skyMatchesMoment&&savedDesign&&savedDesign.signature===snapshotSignature)
   const orderKey=JSON.stringify({moment:activeDesign.moment,stars:activeDesign.stars,
     physicalStars:activeDesign.physicalStars,physicalSelection:activeDesign.physicalSelection,
     physicalStarOverrides:activeDesign.physicalStarOverrides,
@@ -938,8 +937,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   async function saveDesignNow():Promise<SavedDesignReceipt|null>{
     if(customFrame){setSaveError('Return to the supported frame before saving an order-ready design.');return null}
     if(savedCurrent&&savedDesign)return savedDesign.receipt
-    if(saveBusy)return null
-    if(!photo||!design.astronomy||!design.moment.location){
+    if(saveBusy||photoDecodeBusy)return null
+    if(!photo||!skyMatchesMoment||!design.moment.location){
       setSaveError('Finish your night sky before saving.')
       return null
     }
@@ -986,8 +985,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   async function buildOrderPacket():Promise<SavedDesignReceipt|null>{
     if(customFrame){setOrderError('Custom frame configurations are preview-only until manufacturing and Etsy pricing are approved.');return null}
     if(currentOrder)return savedDesign?.receipt??null
-    if(orderBusy||saveBusy||restoreBusy)return null
-    if(!photo)return null
+    if(orderBusy||saveBusy||restoreBusy||photoDecodeBusy)return null
+    if(!photo||!skyMatchesMoment){setOrderError('Confirm your date, time and location before ordering.');return null}
     if(!isSellableFrame(activeDesign.physicalArtwork.widthMm,activeDesign.physicalArtwork.heightMm,finish)){
       setOrderError('This frame size or finish is not available for Etsy ordering. Choose an available frame first.');return null
     }
@@ -1165,12 +1164,15 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
         <button type="button" onClick={()=>setDraftNotice('')} aria-label="Dismiss local draft notice">×</button>
       </div>}
       {draftError&&<p role="alert" className="at-error at-draft-error">{draftError}</p>}
+      {uploadError&&<div role="alert" className="at-upload-feedback"><span>{uploadError}</span><button type="button" aria-label="Dismiss photograph error" onClick={()=>setUploadError('')}>×</button></div>}
+      {photoDecodeBusy&&stage!=='welcome'&&<p role="status" className="at-chapter-notice">Checking the replacement photograph…</p>}
       {chapterNotice&&<p role="status" className="at-chapter-notice">{chapterNotice}</p>}
       {restoreBusy&&<p role="status" className="at-design-notice">Opening your private saved design…</p>}
       {restoreError&&<div className="at-design-notice" role="alert">
-        We could not open this private design. Check that you have the full editing link, or start a new design.
-        <button type="button" onClick={()=>{window.history.replaceState(null,'',window.location.pathname);setRestoreError('')}}>
-          Start a new design</button>
+        We could not open this private design. Check the complete editing link or try opening it again.
+        <button type="button" onClick={()=>window.location.reload()}>Try again</button>
+        <button type="button" onClick={()=>window.location.replace(window.location.pathname)}>
+          Return to this device’s workshop</button>
       </div>}
       {stage==='welcome'&&<section className="at-welcome at-cinematic-welcome">
         <div className="at-welcome-copy">
@@ -1193,13 +1195,21 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
             </div>}
             {photo&&<button type="button" className="at-reset-draft"
               onClick={()=>void discardLocalDraft()}>Clear this device's draft and start over</button>}
+            <button type="button" className="at-reopen-toggle" aria-expanded={reopenOpen} onClick={()=>setReopenOpen(v=>!v)}>Open a saved design</button>
+            {reopenOpen&&<div className="at-reopen-panel">
+              <label htmlFor="at-reopen-link">Private editing link</label>
+              <input id="at-reopen-link" type="url" value={reopenLink} onChange={e=>{setReopenLink(e.target.value);setReopenInputError('')}} placeholder="Paste your private editing link" autoComplete="off"/>
+              <button type="button" className="at-outline" onClick={openPrivateLink}>Open design</button>
+              <small>Use the full link you saved earlier. A Design ID alone cannot open a private photo.</small>
+              {reopenInputError&&<p role="alert" className="at-error">{reopenInputError}</p>}
+            </div>}
           </div>
           {photoDecodeBusy&&<div className="at-photo-replacement-loader" role="status" aria-live="polite">
             <span className="at-photo-loader-orbit" aria-hidden="true">✦</span>
             <span><strong>Preparing your new photograph…</strong>
               <small>Reading its size and getting the sky detector ready.</small></span>
           </div>}
-          <small>{photo?'Your photo and choices remain on this device for up to 30 days, unless you clear the draft. Other users of this browser may see them.':'JPG, PNG or WebP · up to 10 MB · Your image stays on your device during sky detection.'}</small>
+          <small>{photo?'Your photo and choices remain on this device for up to 30 days, unless you clear the draft. Other users of this browser may see them.':'JPG, PNG or WebP · up to 10 MB · Choose a sharp original photograph for the best print. Sky detection runs on your device.'}</small>
           {error&&<p className="at-error" role="alert">{error}</p>}
         </div>
         <div className={`at-welcome-art ${dragging?'is-dragging':''}`}
@@ -1242,7 +1252,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
             <div className="at-panel-heading"><strong>YOUR PHOTOGRAPH</strong>
               <span role="status">{detectorError?'DETECTION UNAVAILABLE'
                 :detected&&detected.skyPercent>=3?'AI HORIZON FOUND'
-                :savedDesign&&!detected?'SAVED COMPOSITION'
+                :(savedDesign||design.astronomy)&&!detected?'SAVED COMPOSITION'
                 :'NO CLEAR SKY DETECTED'}</span></div>
             <div className="at-detection-image" data-chapter-photo="memory">
               {photoUrl&&showMask&&overlayUrl&&detected&&detected.skyPercent>=3&&
@@ -1254,7 +1264,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
               {detected&&detected.skyPercent>=3&&showMask&&<div className="at-mask-key"><i/> Blue marks the sky we found</div>}
             </div>
             <div className="at-detection-foot">
-              <label><input type="checkbox" checked={showMask} onChange={event=>setShowMask(event.target.checked)}/>
+              <label><input type="checkbox" checked={showMask} disabled={!detected||!overlayUrl} onChange={event=>setShowMask(event.target.checked)}/>
                 Show detected sky</label>
               <button type="button" onClick={()=>{if(photoUrl)void runDetection(photoUrl)}}>↻ Detect again</button>
             </div>
@@ -1327,11 +1337,12 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                 onChange={event=>setDate(event.target.value)}/></label>
             <div className="at-time-row">
               <label>THE LOCAL TIME
-                <input type="time" value={time} disabled={unknownTime}
+                <input type="time" value={time} required={!unknownTime} disabled={unknownTime}
                   onChange={event=>setTime(event.target.value)}/></label>
               <label className="at-time-unknown"><input type="checkbox" checked={unknownTime}
                 onChange={event=>setUnknownTime(event.target.checked)}/> Time unknown</label>
             </div>
+            <p className="at-moment-help">{unknownTime?'We use a representative night sky for that date and location; we won’t claim an exact event time.':'Enter the local time at the place where your memory happened, not your current time zone.'}</p>
             <div className="at-location-picker">
               <div className="at-location-heading">
                 <label htmlFor="at-location-query">WHERE DID IT HAPPEN?</label>
@@ -1380,7 +1391,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                     aria-label={`Select ${item.displayName} as the event location`}
                     onClick={()=>{setSelected(item);setCandidates([]);setError('')}}>
                     <span className="at-place-pin" aria-hidden="true">⌖</span>
-                    <span className="at-place-result-name">{item.displayName}</span>
+                    <span className="at-place-result-name">{item.displayName}{item.formattedAddress!==item.displayName&&<small className="at-place-address">{item.formattedAddress}</small>}</span>
                     <span className="at-place-result-action" aria-hidden="true">Select ↗</span>
                   </button>)}
                 </div>
@@ -1388,7 +1399,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
               {selected&&<div className="at-place-confirm" role="status" aria-live="polite">
                 <span className="at-place-confirm-check" aria-hidden="true">✓</span>
                 <div><strong>Location confirmed</strong><span>{selected.displayName}</span>
-                  <small>You're ready to reveal your night.</small></div>
+                  {selected.formattedAddress!==selected.displayName&&<small>{selected.formattedAddress}</small>}
+                  <small>{selected.timeZoneId||'Local time zone will be resolved when you continue.'}</small></div>
                 <button type="button" onClick={()=>{setSelected(null);setCandidates([])}}
                   aria-label="Change the selected location">Change</button>
               </div>}
@@ -1398,11 +1410,11 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
               Location search powered by <a href="https://www.geoapify.com/" target="_blank"
                 rel="noopener noreferrer">Geoapify</a> using OpenStreetMap and other sources.</p>}
             {error&&<p className="at-error" role="alert">{error}</p>}
-            <button className="at-primary at-wide" type="submit" disabled={!selected}>
+            <button className="at-primary at-wide" type="submit" disabled={!selected||!date||(!unknownTime&&!time)}>
               Reveal my night <span>✦</span>
             </button>
-            {!selected&&<p className="at-place-continue-hint" role="status">
-              Choose a location from the search results to unlock this step.
+            {(!selected||!date||(!unknownTime&&!time))&&<p className="at-place-continue-hint" role="status">
+              {!date?'Choose the date of your memory.':!unknownTime&&!time?'Enter a local time or choose Time unknown.':'Select a location from the search results to continue.'}
             </p>}
             <p className="at-tiny-note">We calculate the real stars for your chosen location and time. The photograph’s camera direction will be yours to choose next.</p>
           </form>
@@ -1796,7 +1808,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                 disabled={reviewBusy}
                 value={inscription} placeholder="e.g. The night our story began"
                 onChange={event=>setInscription(event.target.value)}/>
-              <button type="button" className="at-outline at-wide" disabled={reviewBusy||savedCurrent} aria-busy={saveBusy} data-saved={savedCurrent?'true':undefined}
+              <button type="button" className="at-outline at-wide" disabled={reviewBusy||savedCurrent||!skyMatchesMoment} aria-busy={saveBusy} data-saved={savedCurrent?'true':undefined}
                 onClick={()=>void saveDesignNow()}>
                 {saveBusy?'Saving design…':savedCurrent?'✓ Design saved for later':'Save design for later'}
               </button>

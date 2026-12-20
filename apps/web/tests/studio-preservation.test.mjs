@@ -159,8 +159,8 @@ test('Chapter 05 has a single product visualization and no room controls', () =>
   assert.match(chapter5,/<InteractiveProductFrame/)
   assert.match(chapter5,/productView=\{true\}/)
   assert.doesNotMatch(chapter5,/See it in your room|Sample rooms|Flat frame proof|ROOM_OPTIONS\.map|Choose your room/)
-  assert.match(chapter5,/RECOMMENDED FRAME SIZE/)
-  assert.match(chapter5,/11:14 portrait aspect ratio/)
+  assert.match(chapter5,/ARTWORK SIZE/)
+  assert.match(chapter5,/Standard artwork opening/)
   assert.match(chapter5,/photoFits\.map/)
 })
 
@@ -962,4 +962,16 @@ test('Day 3 customer review has one final summary, guarded order action and priv
  assert.match(studio,/if\(!ownerMode\)return/)
  assert.match(trialApp,/window.location.pathname === '\/owner\/workshop'/)
  assert.match(dashboard,/href="\/owner\/workshop"/)
+})
+
+test('replacement validates before clearing a design and opening the picker does not navigate',()=>{
+ const picker=studio.split('function openPhotoReplacement(){')[1].split('async function acceptPhoto')[0]
+ assert.doesNotMatch(picker,/setStage\(|setDesign\(|detectionVersion.current\+\+/)
+ const upload=studio.split('async function acceptPhoto')[1].split('function openPrivateLink')[0]
+ assert.ok(upload.indexOf('await createImageBitmap(file)')<upload.indexOf('setSavedDesign(null)'))
+ assert.ok(upload.indexOf('window.confirm')<upload.indexOf('setPhoto(file)'))
+ assert.match(upload,/uploadId!==uploadVersion.current/)
+ assert.match(studio,/skyMatchesMoment&&savedDesign/)
+ assert.match(studio,/Open a saved design/)
+ assert.match(studio,/required=\{!unknownTime\}/)
 })

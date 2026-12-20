@@ -31,3 +31,11 @@ test('changes to manufacturing preferences invalidate a saved snapshot',()=>{
   assert.equal(a,b)
   assert.notEqual(a,c)
 })
+
+test('saved signature ignores server object key ordering but retains array order',()=>{
+  const d={designId:'draft',moment:{date:'2024-07-04',time:null},stars:[{hipparcosId:1},{hipparcosId:2}]}
+  const p={layout:'above',finish:'walnut'}
+  const signature=(design,preferences)=>designSnapshotSignature({design,preferences,photoBytes:10,prepared:false})
+  assert.equal(signature(d,p),signature({stars:d.stars,moment:{time:null,date:'2024-07-04'},designId:'SK-ABCDEF0123456789'},{finish:'walnut',layout:'above'}))
+  assert.notEqual(signature(d,p),signature({...d,stars:[...d.stars].reverse()},p))
+})

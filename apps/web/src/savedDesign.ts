@@ -64,7 +64,8 @@ export function designSnapshotSignature(input: {
     preferences: input.preferences,
     photoBytes: input.photoBytes,
     prepared: input.prepared,
-  })
+  },(_key,value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)
+    ?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:a>b?1:0)):value)
 }
 
 export async function saveCustomerDesign(input: {
@@ -113,15 +114,21 @@ export async function reopenCustomerDesign(
 ): Promise<{saved: LoadedDesign; original: Blob; foreground: Blob | null; relit: Blob | null}> {
   const headers = {'X-Design-Access-Key': reference.accessKey}
   const base = apiBaseUrl() + '/api/designs/' + encodeURIComponent(reference.designId)
-  const response = await fetch(base, {headers, cache: 'no-store'})
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),45_000)
+  const options={headers,cache:'no-store' as const,signal:controller.signal}
+  try {
+  const response = await fetch(base, options)
   if (!response.ok) return fail(response, 'This private design link is invalid or unavailable.')
   const saved = await response.json() as LoadedDesign
-  const originalResponse = await fetch(base + '/assets/original', {headers, cache: 'no-store'})
+  if(saved.designId!==reference.designId||saved.status!=='SAVED_UNPAID')
+    throw new Error('The saved design reference did not match.')
+  const originalResponse = await fetch(base + '/assets/original', options)
   if (!originalResponse.ok) return fail(originalResponse, 'Could not retrieve the original photo.')
   const original = await originalResponse.blob()
   let foreground: Blob | null = null
   if (saved.hasPreparedForeground) {
-    const foregroundResponse = await fetch(base + '/assets/foreground', {headers, cache: 'no-store'})
+    const foregroundResponse = await fetch(base + '/assets/foreground', options)
     if (!foregroundResponse.ok) return fail(foregroundResponse, 'Could not retrieve the polished foreground.')
     foreground = await foregroundResponse.blob()
   }
@@ -132,4 +139,5 @@ export async function reopenCustomerDesign(
     relit=await response.blob()
   }
   return {saved, original, foreground, relit}
+  } finally {clearTimeout(timeout)}
 }

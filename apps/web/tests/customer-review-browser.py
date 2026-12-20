@@ -2,6 +2,9 @@
 Screenshots and assertions cover the Day 3 review and frame selection on desktop/mobile.
 """
 from pathlib import Path
+from email import policy
+from email.parser import BytesParser
+import json
 import subprocess
 import time
 import urllib.request
@@ -71,15 +74,57 @@ try:
         page.get_by_role("button",name="Chapter 5: YOUR KEEPSAKE").click()
         expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible()
         expect(review.locator(".at-review-summary")).to_contain_text("Matte black")
+        # Reject an invalid replacement; the draft stays intact.
+        page.locator("input[type=file]").set_input_files({"name":"corrupt.png","mimeType":"image/png","buffer":b"invalid png"})
+        expect(page.locator(".at-upload-feedback")).to_contain_text("previous work is unchanged",timeout=20000)
+        expect(review.locator("#at-order-inscription")).to_have_value("Synthetic browser test")
+        expect(review.locator(".at-review-summary")).to_contain_text("Matte black")
+        page.get_by_role("button",name="Dismiss photograph error").click()
+        # Revisit the same moment without recomputing astronomy or changing the frame.
+        review.get_by_role("button",name="Edit moment").click()
+        expect(page.locator("[data-workshop-stage=moment]")).to_be_visible()
+        expect(page.locator(".at-place-confirm")).to_contain_text("America/Chicago")
+        page.get_by_role("button",name="Reveal my night",exact=False).click()
+        expect(page.locator("[data-workshop-stage=preview]")).to_be_visible()
+        page.get_by_role("button",name="Chapter 5: YOUR KEEPSAKE").click()
+        expect(review.locator(".at-review-summary")).to_contain_text("Matte black")
         # Mock a failed save, then a successful receipt (no real backend request).
         save=review.get_by_role("button",name="Save design for later")
         save.click()
         expect(review.get_by_role("alert")).to_contain_text("Please retry",timeout=20000)
-        page.route("**/api/designs",lambda route: route.fulfill(status=200,content_type="application/json",body='{"designId":"SK-0123456789ABCDEF","accessKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","createdAtUtc":"2026-12-19T00:00:00Z","status":"SAVED_UNPAID"}'))
+        receipt={"designId":"SK-0123456789ABCDEF","accessKey":"A"*43,"createdAtUtc":"2026-12-19T00:00:00Z","status":"SAVED_UNPAID"}
+        saved={}
+        def save_mock(route):
+            req=route.request
+            assert req.method=="POST"
+            message=BytesParser(policy=policy.default).parsebytes(("Content-Type: "+req.headers["content-type"]+"\r\nMIME-Version: 1.0\r\n\r\n").encode()+req.post_data_buffer)
+            fields={part.get_param("name",header="content-disposition"):part.get_payload(decode=True) for part in message.iter_parts()}
+            saved.update(design=json.loads(fields["design"]),preferences=json.loads(fields["preferences"]),photo=fields["photo"])
+            route.fulfill(status=200,json=receipt)
+        page.route("**/api/designs",save_mock)
         save.click()
         expect(review.get_by_text("Your design is saved privately.",exact=False)).to_be_visible(timeout=20000)
         expect(review.get_by_role("textbox",name="Private editing link")).to_be_visible()
         expect(review.get_by_role("link",name="Continue to Etsy",exact=False)).to_have_count(0)
+        # Reopen the exact captured saved snapshot in a fresh browser context.
+        private_link=review.get_by_role("textbox",name="Private editing link").input_value()
+        fresh=browser.new_page(viewport={"width":1100,"height":900},reduced_motion="reduce")
+        fresh.route("**/*",intercept)
+        def reopen_mock(route):
+            assert route.request.headers.get("x-design-access-key")==receipt["accessKey"]
+            if route.request.url.endswith("/assets/original"):
+                route.fulfill(status=200,content_type="image/png",body=saved["photo"])
+            else:
+                route.fulfill(status=200,json={**receipt,"design":{**saved["design"],"designId":receipt["designId"]},"preferences":saved["preferences"],"hasPreparedForeground":False})
+        fresh.route("**/api/designs/"+receipt["designId"]+"**",reopen_mock)
+        fresh.goto(private_link)
+        reopened=fresh.locator(".at-customer-order")
+        expect(reopened.get_by_role("heading",name="Review your keepsake")).to_be_visible(timeout=30000)
+        expect(reopened.locator(".at-review-summary")).to_contain_text("Matte black")
+        expect(reopened.locator("#at-order-inscription")).to_have_value("Synthetic browser test")
+        expect(reopened.get_by_text("Your design is saved privately.",exact=False)).to_be_visible()
+        assert reopened.locator(".at-order-led-count strong").inner_text()==review.locator(".at-order-led-count strong").inner_text()
+        fresh.close()
         review.locator("#at-order-inscription").fill("Edited synthetic design")
         expect(review.get_by_text("You have unsaved changes.",exact=False)).to_be_visible()
         expect(review.get_by_role("button",name="Save design for later")).to_be_enabled()

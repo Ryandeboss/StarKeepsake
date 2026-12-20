@@ -9,3 +9,11 @@ Implemented source changes for CJ-07/08, CJ-10/11/13/14/15 and small CJ-01 copy 
 - Outstanding: full CJ-01–06, CJ-09/12/16/17 acceptance; full real private-link reopen/packet rehearsal, browser manual screenshot review, owner choices, supplier samples and launch gates. Day 2 remains deferred.
 
 Additional recovery: valid restored above-photo designs no longer re-run detection when revisiting a completed chapter, private reopen confirmation, plain-language restore error and owner-mode banner. Browser test checks editing sky and returning to review.
+
+## Batch 1 evidence (2026-12-20)
+GitHub run 50570356326: actual Chromium customer-review and product-viewer scripts passed; screenshot artifact 17342588898. Backend, design engine and offline prototype passed. Frontend structural test failed because it still expected old headings. Screenshot visual inspection not performed; mock APIs/synthetic artwork, not live commerce.
+
+## Batch 2 implementation
+CJ-01/02/03/05/12/13: validate replacement photo before destructive changes, cancel picker without navigating, confirm replacement and preserve independent date/time/location and frame finish; show actionable upload errors. New private-link opening control and invalid-link recovery; bound reopen requests, validate receipt ID and canonicalize snapshot signature to ignore object key order while preserving star array order. Require actual local time or explicit unknown, show location/address/time zone and explain unknown time; skip unnecessary recalculation for unchanged moment and guard stale sky from saving/ordering. Fix obsolete source assertions. Full verification pending; no real customer data, payments or manufacturing changes.
+
+Expanded Chromium coverage: corrupt PNG preserves existing review, unchanged moment returns without recalculation, capture mocked save multipart payload and reopen exact saved photo/preferences in fresh browser context; compare saved state and LED count. Same-document editing link explicitly reloads after updating fragment. No live API writes.
