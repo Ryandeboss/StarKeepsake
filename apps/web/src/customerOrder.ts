@@ -10,7 +10,7 @@ import type { FrameQuote } from './storefrontPricing'
 import { printSpecification,trimSafeGuideSvg,embedPngDpi,PRINT_VARIANTS,DEFAULT_PRINT_SETTINGS } from './manufacturingPrint'
 import type {PrintSpecification,PrintVariantId} from './manufacturingPrint'
 import {assessPhotoPrintQuality,samplePhotoVisualMetrics} from './photoPrintQuality'
-import {countPhysicalLeds,assertMakerStarParity} from './physicalStarParity'
+import {countPhysicalLeds,assertMakerStarParity,assertMakerRegistrationParity} from './physicalStarParity'
 import {buildManufacturingJobPlan,makerChecklistJson,makerStarMapCsv,
   makerPartsCsv,makerDrillTemplateSvg} from './manufacturingJobPlan'
 import type {PhotoVisualMetrics} from './photoPrintQuality'
@@ -259,6 +259,7 @@ export async function createCustomerPacket(input:{
   if(assertMakerStarParity(manifest.design,maker,
     manifest.manufacturing.selectedPhysicalStars)!==physicalCount)
     throw Error('The displayed physical LED count changed while preparing this order.')
+  assertMakerRegistrationParity(manifest.design,input.prefs,maker)
   const makerFiles=[
     {name:'manufacturing-job-plan.json',
       data:encoder.encode(JSON.stringify(maker,null,2))},

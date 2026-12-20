@@ -32,7 +32,7 @@ import './FrameComposition.css'
 import { makePhysicalView } from '../physicalStarView'
 import { maskWorkingDimensions, clampHorizonDarkness } from '../skyMaskMath'
 import { physicalToggleError } from '../physicalStarSelection'
-import { countPhysicalLeds } from '../physicalStarParity'
+import { countPhysicalLeds, assertMakerRegistrationParity } from '../physicalStarParity'
 import type { AbovePhotoFitMode } from '../frameSkyBalance'
 import { createCustomerPacket, downloadFile } from '../customerOrder'
 import type { RelightStyle } from '../relighting'
@@ -317,11 +317,13 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const digitalOnlyCount=Math.max(0,(physicalView?.visibleDigitalCount??0)-
     displayedPhysicalLedCount)
   function resetPhysicalLights(){
+    if(orderBusy||saveBusy||simulationBusy||photoDecodeBusy)return
     setDesign(current=>({...current,physicalStarOverrides:undefined}))
     setPhysicalMessage('')
     setPhysicalRestoreId(id=>id+1)
   }
   function togglePhysicalLight(hip:number){
+    if(orderBusy||saveBusy||simulationBusy||photoDecodeBusy)return
     setPhysicalRestoreId(0)
     if(!physicalView)return
     const target=physicalView.candidates.find(c=>c.star.hipparcosId===hip)
@@ -578,6 +580,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
       photoFit,skyTone,atmosphericGlow,finish,inscription,activeDesign,photo,cutoutUrl,horizonDarkness,reflectionDarkness,reflectionProtectCenter,subjectProtectionMask,relightingStyle,skyMatchesMoment])
 
   async function discardLocalDraft(){
+    if(photoDecodeBusy||orderBusy||saveBusy||simulationBusy)return
     if(!window.confirm('Discard this local photo and all unsaved workshop changes? A separately saved design link will still work.'))return
     setDraftReady(false)
     try{
@@ -1035,7 +1038,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
     event.preventDefault()
     if(!ownerMode)return
     if(customFrame){setSimulationError('Custom frames are not yet enabled for manufacturing.');return}
-    if(simulationBusy||orderBusy||saveBusy)return
+    if(simulationBusy||orderBusy||saveBusy||photoDecodeBusy||!skyMatchesMoment)return
     const adminKey=simulationKey.trim()
     if(adminKey.length<32){
       setSimulationError('Enter your existing owner admin access key to create a test order.')
@@ -1076,9 +1079,9 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
         receipt=prepared
       }
       setSimulationStage('register')
-      const preparedPlan=buildManufacturingJobPlan({
-        ...activeDesign,designId:receipt.designId
-      },{...orderPreferences})
+      const preparedDesign={...activeDesign,designId:receipt.designId}
+      const preparedPlan=buildManufacturingJobPlan(preparedDesign,{...orderPreferences})
+      assertMakerRegistrationParity(preparedDesign,orderPreferences,preparedPlan)
       if(preparedPlan.designId!==receipt.designId||
         preparedPlan.physicalCount!==countPhysicalLeds(activeDesign))
         throw Error('The saved Design ID or physical LED count does not match the test plan.')

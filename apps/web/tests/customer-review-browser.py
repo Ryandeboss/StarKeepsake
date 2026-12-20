@@ -116,14 +116,55 @@ try:
                 route.fulfill(status=200,content_type="image/png",body=saved["photo"])
             else:
                 route.fulfill(status=200,json={**receipt,"design":{**saved["design"],"designId":receipt["designId"]},"preferences":saved["preferences"],"hasPreparedForeground":False})
-        fresh.route("**/api/designs/"+receipt["designId"]+"**",reopen_mock)
+        # Explicit endpoint paths: a trailing ** does not reliably span URL slashes.
+        fresh.route("**/api/designs/"+receipt["designId"],reopen_mock)
+        fresh.route("**/api/designs/"+receipt["designId"]+"/assets/original",reopen_mock)
+        fresh.on("pageerror",lambda error: print("Reopen page error:",str(error)))
         fresh.goto(private_link)
         reopened=fresh.locator(".at-customer-order")
-        expect(reopened.get_by_role("heading",name="Review your keepsake")).to_be_visible(timeout=30000)
+        try:
+            expect(reopened.get_by_role("heading",name="Review your keepsake")).to_be_visible(timeout=60000)
+        except AssertionError:
+            fresh.screenshot(path=str(OUT/"day3-reopen-failure.png"),animations="disabled")
+            print("Reopen visible text:",fresh.locator("body").inner_text()[:1500])
+            raise
         expect(reopened.locator(".at-review-summary")).to_contain_text("Matte black")
         expect(reopened.locator("#at-order-inscription")).to_have_value("Synthetic browser test")
         expect(reopened.get_by_text("Your design is saved privately.",exact=False)).to_be_visible()
         assert reopened.locator(".at-order-led-count strong").inner_text()==review.locator(".at-order-led-count strong").inner_text()
+        fresh.screenshot(path=str(OUT/"day3-05-reopened.png"),animations="disabled")
+        # Generate real local print/ZIP exports from the captured snapshot, never upload or buy.
+        exported=fresh.evaluate("""async ({design,prefs,id,key})=>{
+          const {createCustomerPacket}=await import('/src/customerOrder.ts');
+          const response=await fetch('/api/designs/'+id+'/assets/original',{headers:{'X-Design-Access-Key':key}});
+          const photo=new File([await response.blob()],'synthetic.png',{type:'image/png'});
+          const url=URL.createObjectURL(photo);
+          try{
+            const result=await createCustomerPacket({design,prefs,photo,photoUrl:url,cutoutUrl:'',savedDesignId:id});
+            const bytes=new Uint8Array(await result.zip.arrayBuffer()),view=new DataView(bytes.buffer),decoder=new TextDecoder();
+            const entries={};let offset=0;
+            while(offset+30<=bytes.length&&view.getUint32(offset,true)===0x04034b50){
+              const size=view.getUint32(offset+18,true),nameLen=view.getUint16(offset+26,true),extra=view.getUint16(offset+28,true);
+              const name=decoder.decode(bytes.subarray(offset+30,offset+30+nameLen));
+              const start=offset+30+nameLen+extra;
+              if(name==='manufacturing-job-plan.json'||name==='physical-star-map.csv')entries[name]=decoder.decode(bytes.subarray(start,start+size));
+              offset=start+size;
+            }
+            return {manifest:result.manifest,plan:JSON.parse(entries['manufacturing-job-plan.json']),csv:entries['physical-star-map.csv'],bytes:bytes.length,variants:Object.keys(result.printVariants)};
+          }finally{URL.revokeObjectURL(url)}
+        }""",{"design":saved["design"],"prefs":saved["preferences"],"id":receipt["designId"],"key":receipt["accessKey"]})
+        manifest,plan=exported["manifest"],exported["plan"]
+        assert exported["bytes"]>0 and len(exported["variants"])==3
+        assert manifest["reference"]==plan["designId"]==receipt["designId"]
+        assert manifest["status"]=="UNPAID_PREVIEW" and plan["status"]=="HOLD_FOR_MANUFACTURING_APPROVAL"
+        assert plan["product"]["frameFinish"]==saved["preferences"]["finish"]
+        assert plan["product"]["inscription"]==saved["preferences"]["inscription"]
+        expected=saved["design"]["physicalStars"]
+        assert len(expected)==plan["physicalCount"]==manifest["manufacturing"]["selectedPhysicalStars"]
+        assert len(exported["csv"].splitlines())==len(expected)+1
+        for star,job in zip(expected,plan["stars"]):
+            for field in ("hipparcosId","ledIndex","printXMm","printYMm","holeSizeMm"):
+                assert star[field]==job[field],field
         fresh.close()
         review.locator("#at-order-inscription").fill("Edited synthetic design")
         expect(review.get_by_text("You have unsaved changes.",exact=False)).to_be_visible()

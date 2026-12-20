@@ -66,3 +66,19 @@ test('never quietly freeze a different set, even if counts coincide',()=>{
     ...design,physicalStars:[design.physicalStars[0],design.physicalStars[0]]
   }),/numbering changed/)
 })
+
+test('reviewed frame and exact registration must match the new maker plan',async()=>{
+  const {assertMakerRegistrationParity}=await import('../src/physicalStarParity.ts')
+  const {buildManufacturingJobPlan,makerStarMapCsv}=await import('../src/manufacturingJobPlan.ts')
+  for(const finish of ['walnut','ebony']){
+    const selected=selectVisiblePhysicalStars(Array.from({length:18},(_,i)=>candidate(i+1,12+(i%6)*40,18+Math.floor(i/6)*55)),24,4.5)
+    const design={designId:'SK-0123456789ABCDEF',schemaVersion:'1.5',physicalArtwork:{widthMm:279.4,heightMm:355.6},moment:{date:'2024-07-04',time:'21:00',location:{displayName:'Chicago'}},astronomy:{catalog:'hipparcos',ephemeris:'de440s'},physicalStars:selected.physicalStars,physicalSelection:selected.physicalSelection}
+    const prefs={finish,layout:'above',inscription:'Synthetic test'}
+    const plan=buildManufacturingJobPlan(design,prefs)
+    assert.equal(assertMakerRegistrationParity(design,prefs,plan),18)
+    assert.equal(plan.status,'HOLD_FOR_MANUFACTURING_APPROVAL')
+    assert.equal(makerStarMapCsv(plan).split('\n').length,19)
+    assert.throws(()=>assertMakerRegistrationParity(design,prefs,{...plan,stars:plan.stars.map((s,i)=>i? s:{...s,printXMm:s.printXMm+1})}),/registration changed/)
+    assert.throws(()=>assertMakerRegistrationParity(design,prefs,{...plan,product:{...plan.product,frameFinish:'oak'}}),/reviewed frame/)
+  }
+})

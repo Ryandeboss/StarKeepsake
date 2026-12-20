@@ -365,3 +365,7 @@
 .sky-mask-canvas-key .sky-mask-canvas-legend i.is-green{background:#26eb96;border-color:#9fffd0}
 .sky-mask-canvas-key .sky-mask-canvas-legend i.is-night{background:#e3c38a;border-color:#f7e0b6}
 @media(max-width:580px){.sky-mask-canvas-topline{flex-wrap:wrap}.sky-mask-canvas-key{gap:4px 10px}.sky-mask-canvas-key .sky-mask-canvas-legend{font-size:11px}.sky-mask-canvas-key .sky-mask-canvas-legend i{width:12px;height:12px}.sky-mask-guided .sky-mask-zoom{margin-left:auto}}
+
+/* Optional fast path leaves the full four-step workshop available. */
+.sky-mask-guided .sky-mask-dock-navigation .sky-mask-use-current{min-height:40px;white-space:normal;color:#f0d29b;font-size:13px}
+@media(max-width:580px){.sky-mask-guided .sky-mask-dock-navigation .sky-mask-use-current{flex:1 1 auto}.sky-mask-guided .sky-mask-dock-navigation{flex-wrap:wrap}.sky-mask-guided .sky-mask-dock-status{font-size:12px;-webkit-line-clamp:2}}

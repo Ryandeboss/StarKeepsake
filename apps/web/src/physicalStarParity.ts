@@ -53,3 +53,23 @@ export function assertManifestStarParity(manifest:OrderManifest):number{
     throw Error('Frozen artwork and physical LED count disagree. Reprepare the design.')
   return expected
 }
+
+/** For new customer packets, verify the actual drill registration and product,
+ * in addition to the LED count and HIP identities. Legacy read-only plans
+ * may still be inspected under the existing manufacturing hold. */
+export function assertMakerRegistrationParity(design:DesignSpec,prefs:OrderManifest['preferences'],plan:MakerPlan):number{
+  const n=assertMakerStarParity(design,plan,design.physicalStars?.length)
+  if(plan.designId!==design.designId||plan.product.trimWidthMm!==design.physicalArtwork.widthMm||
+    plan.product.trimHeightMm!==design.physicalArtwork.heightMm||plan.product.frameFinish!==prefs.finish||
+    plan.product.skyLayout!==prefs.layout||plan.product.inscription!==prefs.inscription)
+    throw Error('The reviewed frame or artwork does not match the manufacturing plan.')
+  for(let i=0;i<n;i++){
+    const actual=plan.stars[i],expected=design.physicalStars![i]
+    for(const key of ['printXMm','printYMm','holeSizeMm'] as const){
+      const x=expected[key],y=actual[key]
+      if(typeof x!=='number'||!Number.isFinite(x)||typeof y!=='number'||!Number.isFinite(y)||Math.abs(x-y)>1e-6)
+        throw Error('Physical star registration changed in the manufacturing plan. Review your stars and try again.')
+    }
+  }
+  return n
+}

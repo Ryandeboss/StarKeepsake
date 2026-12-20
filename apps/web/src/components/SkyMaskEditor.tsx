@@ -724,13 +724,27 @@ export function SkyMaskEditor({
   }
 
   const busy=saving||aiBusy||!loaded
+  function closeEditor(){
+    if(saving||aiBusyRef.current)return
+    if((undoCount>0||redoCount>0||traceReady)&&!window.confirm('Leave without applying your photo edits? Your last saved photograph will be kept.'))return
+    onClose()
+  }
+  function finishCurrentSky(){
+    if(busy)return
+    if(traceReady&&!window.confirm('Your outline is not applied. Finish without applying it?'))return
+    if(!alpha.current?.some(value=>value<110)){
+      setError('Mark some sky in blue first, or return to the composition choices and select a sky above your photo.')
+      return
+    }
+    void exportImage()
+  }
   const marking=polishPhase!=='light'
   const erasing=editProtection?operation==='remove':operation==='restore'
   const defaultPaint=editProtection?'restore':'remove'
   const erasePaint=editProtection?'remove':'restore'
   const maxBrush=Math.max(120,Math.round((loaded?.width??1200)*.25))
   function nextPhase(){
-    if(phaseIndex===PHASES.length-1){void exportImage();return}
+    if(phaseIndex===PHASES.length-1){finishCurrentSky();return}
     changePolishPhase(PHASES[phaseIndex+1].id)
   }
   // Render outside the animated workshop ancestor: fixed means the actual
@@ -757,7 +771,7 @@ export function SkyMaskEditor({
           if(showRelight)setShowRelight(false)
           else if(showAdvanced)setShowAdvanced(false)
           else if(showChapters)setShowChapters(false)
-          else onClose()
+          else closeEditor()
         }
       }}>
       <header className="sky-mask-guided-header">
@@ -772,7 +786,7 @@ export function SkyMaskEditor({
           </nav>
           <div className="sky-mask-guided-header-actions">
             {onChapterNavigate&&<button type="button" aria-label="Workshop chapters" aria-expanded={showChapters} onClick={()=>{setShowChapters(v=>!v);setShowAdvanced(false);setShowRelight(false)}}><StudioToolIcon name="chapters"/> Chapters</button>}
-            <button ref={closeButton} type="button" onClick={onClose} aria-label="Close sky editor"><StudioToolIcon name="close"/></button>
+            <button ref={closeButton} type="button" onClick={closeEditor} disabled={saving||aiBusy} aria-label="Close sky editor"><StudioToolIcon name="close"/></button>
           </div>
         </div>
         <div className="sky-mask-guided-instruction">
@@ -914,6 +928,7 @@ export function SkyMaskEditor({
           </div>
           <p className="sky-mask-dock-status" role="status"><StudioToolIcon name="info"/> <span>{message}</span></p>
           <div className="sky-mask-dock-navigation">
+            {phaseIndex<PHASES.length-1&&<button type="button" className="sky-mask-use-current" disabled={busy} onClick={finishCurrentSky}>Use current sky</button>}
             {phaseIndex>0&&<button type="button" disabled={busy} onClick={()=>changePolishPhase(PHASES[phaseIndex-1].id)}><StudioToolIcon name="back"/> Back</button>}
             {polishPhase==='protect'&&<button type="button" disabled={busy} onClick={()=>changePolishPhase('light')}>Skip</button>}
             <button type="button" className="sky-mask-primary" disabled={busy} onClick={nextPhase}>{saving?'Preparing…':phase.next} <StudioToolIcon name={polishPhase==='light'?'check':'next'}/></button>
