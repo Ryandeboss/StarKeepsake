@@ -45,7 +45,7 @@ export function shadowBoxSurfaces(c:MeshConfig):Surface[]{
   const [a,az]=profile[i],[b,bz]=profile[i+1]
   parts.push(...band(w,h,a,z(az),b,z(bz),0,wood,.48))
  }
- parts.push(...band(w,h,f,z(l.glazingFront),f,z(l.printFront),2,dark,.84))
+ parts.push(...band(w,h,f,z(l.glazingFront),f,z(l.printFront),5,dark,.84))
  const iw=w-2*f,ih=h-2*f
  // Actual customer image is a single rear plane, with a separate board.
  parts.push(rect(iw,ih,z(l.sintraBack),2,black,.92,true))

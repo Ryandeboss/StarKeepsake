@@ -928,3 +928,13 @@ test('product zoom eases without rebuilding artwork and GPU yaw follows CSS drag
   assert.ok(component.includes('onPointerCancel={stop} onLostPointerCapture={stop}'))
   assert.ok(css.includes('touch-action:none'))
  })
+
+ test('GPU studio lighting shades the recessed cavity without changing artwork coordinates',()=>{
+  const gpu=file('../src/components/GpuShadowBox.tsx')
+  const mesh=file('../src/components/shadowBoxMesh.ts')
+  assert.ok(gpu.includes('uCavity*.5-abs(vLocal.xy)'))
+  assert.ok(gpu.includes('vLocal.z-uPrintZ'))
+  assert.ok(gpu.includes('texture(uMap,vUv)'))
+  assert.ok(gpu.includes('(vUv-led.xy)'))
+  assert.ok(mesh.includes('z(l.printFront),5,dark,.84'))
+ })

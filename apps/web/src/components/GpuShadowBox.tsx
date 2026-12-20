@@ -16,7 +16,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
 uniform vec2 uAngle;
 uniform float uDistance,uFocal,uAspect;
-out vec3 vNormal,vPos;
+out vec3 vNormal,vPos,vLocal;
 out vec2 vUv;
 vec3 rotate(vec3 p){
  float cy=cos(uAngle.y),sy=sin(uAngle.y),cx=cos(uAngle.x),sx=sin(uAngle.x);
@@ -25,19 +25,21 @@ vec3 rotate(vec3 p){
 }
 void main(){
  vec3 p=rotate(position);
- vPos=p;vNormal=rotate(normal);vUv=uv;
+ vPos=p;vNormal=rotate(normal);vUv=uv;vLocal=position;
  float d=uDistance-p.z;
  gl_Position=vec4(p.x*uFocal/uAspect,p.y*uFocal,d-0.10,d);
 }`
 const fragment=`#version 300 es
 precision highp float;
-in vec3 vNormal,vPos;
+in vec3 vNormal,vPos,vLocal;
 in vec2 vUv;
 uniform sampler2D uMap;
 uniform vec3 uColor;
 uniform int uKind,uCount;
 uniform float uRough,uNight,uTime,uDistance,uArtAspect,uReduced;
 uniform vec4 uLeds[24];
+uniform vec2 uCavity;
+uniform float uAirGap,uPrintZ;
 out vec4 color;
 const float PI=3.14159265;
 vec3 linearize(vec3 c){return pow(max(c,vec3(0.0)),vec3(2.2));}
@@ -50,14 +52,22 @@ void main(){
    if(dot(N,V)<=0.)discard;
    vec3 R=reflect(-V,N);
    float f=.035+.965*pow(1.-nv,5.);
-   float soft=exp(-pow((R.x+.37)*3.5,2.))*exp(-pow((R.y-.45)*1.7,2.));
-   float alpha=clamp((f*.23+soft*.12)*(1.-uNight*.7),0.,.32);
-   color=vec4(.88,.94,1.,alpha);return;
+   // Broad, softly bounded studio light reflected by the acrylic, not
+   // a flat blue overlay. At normal incidence the photograph stays clear.
+   float soft=(1.-smoothstep(.09,.28,abs(R.x+.38)))*(1.-smoothstep(.20,.68,abs(R.y-.32)));
+   float rim=exp(-pow((R.x-.54)*11.,2.))*exp(-pow((R.y+.05)*2.2,2.));
+   float alpha=clamp((f*.30+soft*.095+rim*.035)*(1.-uNight*.78),0.,.36);
+   color=vec4(.98,.97,.94,alpha);return;
  }
  if(uKind==3){
    vec3 paper=texture(uMap,vUv).rgb;
-   float light=mix(.98,.78,uNight);
-   vec3 result=paper*light+vec3(.025)*pow(nv,12.)*(1.-uNight);
+   // Approximate light occlusion from the surrounding recessed walls.
+   // Coordinates are in inches; the actual artwork UV and LED map never move.
+   vec2 wallDistance=max(uCavity*.5-abs(vLocal.xy),vec2(0.));
+   float edge=min(wallDistance.x,wallDistance.y);
+   float occlusion=1.-.24*exp(-edge/max(.20,uAirGap*.55));
+   float light=mix(.98,.76,uNight)*occlusion;
+   vec3 result=paper*light+vec3(.013)*pow(nv,18.)*(1.-uNight);
    for(int i=0;i<24;i++){
      if(i>=uCount)break;
      vec4 led=uLeds[i];
@@ -78,9 +88,18 @@ void main(){
  float G=nv/(nv*(1.-k)+k)*nl/(nl*(1.-k)+k);
  vec3 F=vec3(.035)+(vec3(1.)-vec3(.035))*pow(1.-max(dot(H,V),0.),5.);
  vec3 spec=D*G*F/max(4.*nv*nl,.001);
- float fill=.42+.24*max(dot(N,normalize(vec3(.7,.25,.8))),0.);
- vec3 lit=base*(fill+nl*.82)+spec*nl*.58;
- lit*=mix(1.,.55,uNight);
+ float fill=.31+.20*max(dot(N,normalize(vec3(.7,.25,.8))),0.);
+ vec3 lit=base*(fill+nl*.92)+spec*nl*.46;
+ // Inner rabbet is a separate surface: darker near the print plane,
+ // with a gradual change in illumination along its real depth.
+ if(uKind==5){
+   float depthLight=smoothstep(0.,max(.15,uAirGap),max(0.,vLocal.z-uPrintZ));
+   lit*=mix(.45,.92,depthLight);
+ }else if(uKind==2 && abs(vLocal.z-uPrintZ)<.04){
+   vec2 wallDistance=max(uCavity*.5-abs(vLocal.xy),vec2(0.));
+   lit*=1.-.22*exp(-min(wallDistance.x,wallDistance.y)/max(.20,uAirGap*.55));
+ }
+ lit*=mix(1.,.49,uNight);
  color=vec4(srgb(lit),1.);
 }`
 function shader(gl:WebGL2RenderingContext,kind:number,code:string){
@@ -95,7 +114,7 @@ function createRenderer(gl:WebGL2RenderingContext){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'GPU link failed')
  gl.useProgram(program)
- const uniforms=Object.fromEntries(['uAngle','uDistance','uFocal','uAspect','uMap','uColor','uKind','uCount','uRough','uNight','uTime','uArtAspect','uReduced','uLeds[0]'].map(n=>[n,gl.getUniformLocation(program,n)]))
+ const uniforms=Object.fromEntries(['uAngle','uDistance','uFocal','uAspect','uMap','uColor','uKind','uCount','uRough','uNight','uTime','uArtAspect','uReduced','uCavity','uAirGap','uPrintZ','uLeds[0]'].map(n=>[n,gl.getUniformLocation(program,n)]))
  const texture=()=>{
   const t=gl.createTexture();if(!t)throw Error('GPU texture unavailable')
   gl.bindTexture(gl.TEXTURE_2D,t)
@@ -143,6 +162,9 @@ function createRenderer(gl:WebGL2RenderingContext){
   gl.uniform1f(uniforms.uNight,props.lightsOn?1:0);gl.uniform1f(uniforms.uTime,time)
   gl.uniform1f(uniforms.uReduced,reduced?1:0)
   gl.uniform1f(uniforms.uArtAspect,props.openingWidth/props.openingHeight)
+  gl.uniform2f(uniforms.uCavity,props.width-2*props.face,props.height-2*props.face)
+  gl.uniform1f(uniforms.uAirGap,props.layers.airGap)
+  gl.uniform1f(uniforms.uPrintZ,props.layers.outerDepth/2-props.layers.printFront)
   const ledData=new Float32Array(96)
   leds.forEach((l,i)=>ledData.set([l.x,l.y,l.phase,l.strength],i*4))
   gl.uniform4fv(uniforms['uLeds[0]'],ledData);gl.uniform1i(uniforms.uCount,leds.length)

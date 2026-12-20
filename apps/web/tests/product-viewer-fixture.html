@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StarKeepsake visual regression fixture</title>
+<style>
+body{margin:0;background:#111923;color:#f4eee5;font:16px system-ui} .at-shell{max-width:860px;margin:auto;padding:20px} button{cursor:pointer} .fixture-controls{display:flex;gap:10px;margin-bottom:12px} .skw-artwork{width:100%;height:100%;position:relative;overflow:hidden} .skw-sky-above{position:absolute;inset:0 0 auto;overflow:hidden} .skw-star-atmosphere{position:relative;width:100%;height:100%;overflow:hidden} .skw-star-atmosphere canvas,.skw-catalog-stars{position:absolute;width:100%;height:100%;object-fit:cover;inset:0} .skw-photo-below{position:absolute;inset:60% 0 0;overflow:hidden} .skw-photo-below img{width:100%;height:100%;object-fit:cover}
+</style>
+<div id="root" class="at-shell"></div>
+<script type="module">
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {InteractiveProductFrame} from '../src/components/InteractiveProductFrame.tsx';
+const e=React.createElement;
+const points=[[230,160],[340,240],[440,90],[510,310],[620,210],[700,390],[760,120]];
+const landscape='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#8b98ad"/><stop offset="1" stop-color="#d2b596"/></linearGradient></defs><rect width="1000" height="600" fill="url(#g)"/><path d="M0 370L180 160 290 305 470 85 720 345 850 210 1000 350V600H0Z" fill="#46555b"/><path d="M0 480L240 310 430 460 680 270 1000 490V600H0Z" fill="#273d42"/><path d="M0 530L320 420 530 550 810 420 1000 550V600H0Z" fill="#172c34"/></svg>');
+function sky(node){if(!node)return;const ctx=node.getContext('2d');const g=ctx.createLinearGradient(0,0,0,600);g.addColorStop(0,'#071222');g.addColorStop(1,'#39536a');ctx.fillStyle=g;ctx.fillRect(0,0,1000,600);ctx.fillStyle='#bfcfdd';for(let i=0;i<145;i++){ctx.globalAlpha=.2+(i%5)*.12;ctx.fillRect((i*137.3)%1000,(i*81.7)%600,1+(i%3)*.5,1+(i%3)*.5)}ctx.globalAlpha=1}
+function Fixture(){const [lights,setLights]=useState(false);const [finish,setFinish]=useState('walnut');return e(React.Fragment,null,
+e('div',{className:'fixture-controls'},e('button',{onClick:()=>setLights(v=>!v)},lights?'Day mode':'Night mode'),e('button',{onClick:()=>setFinish(v=>v==='walnut'?'ebony':'walnut')},'Change finish')),
+e(InteractiveProductFrame,{finish,lightsOn:lights,frameAspect:11/14,depthRatio:(finish==='walnut'?2.5:3.5)/13.5},
+e('div',{className:'skw-artwork'},e('div',{className:'skw-sky-above',style:{height:'60%'}},e('div',{className:'skw-star-atmosphere'},e('canvas',{width:1000,height:600,ref:sky}),e('svg',{className:'skw-catalog-stars',viewBox:'0 0 1000 600',preserveAspectRatio:'xMidYMid slice',xmlns:'http://www.w3.org/2000/svg'},...points.map(([x,y],i)=>e('g',{key:i,className:'skw-printed-star'},e('circle',{cx:x,cy:y,r:2,fill:'#fff'}))),...(lights?points.map(([x,y],i)=>e('g',{key:'l'+i,className:'skw-product-led',style:{'--led-high':'.85'}},e('circle',{cx:x,cy:y,r:2,fill:'#fff'}))):[])))),
+e('div',{className:'skw-photo-below'},e('img',{src:landscape,alt:'Synthetic test landscape'})))))}
+createRoot(document.getElementById('root')).render(e(Fixture));
+</script></html>
