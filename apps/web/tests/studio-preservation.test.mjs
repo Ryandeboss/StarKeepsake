@@ -214,8 +214,8 @@ test('Chapter 05 moves both physical frame finish choices into the Your night fr
   assert.doesNotMatch(left,/Find your frame finish|at-home-wood-options/)
   assert.match(spec,/Your night, <em>framed\.<\/em>/)
   assert.doesNotMatch(spec,/Choose your room/)
-  assert.match(spec,/Choose your frame finish/)
-  assert.match(spec,/WOOD_OPTIONS\.filter/)
+  assert.match(file('../src/components/CustomFrameControls.tsx'),/Choose your frame finish/)
+  assert.match(spec,/WOOD_OPTIONS\.find/)
   assert.match(spec,/setFinish\(choice.id\);setRoom\(choice.scene\)/)
   assert.doesNotMatch(right,/Make it <em>yours|at-frame-quote|at-frame-option-price|Refresh estimate/)
 })
@@ -707,7 +707,7 @@ test('customer microinteractions follow actual selection and busy state without 
   const css=file('../src/pages/StudioInteractions.css')
   assert.match(studio,/import '\.\/StudioInteractions\.css'/)
   assert.match(studio,/className="at-radio" aria-hidden="true"/)
-  assert.match(studio,/className="at-finish-check" aria-hidden="true"/)
+  assert.match(file('../src/components/CustomFrameControls.tsx'),/className="at-catalog-selected" aria-hidden="true"/)
   assert.match(studio,/aria-busy=\{orderBusy\}/)
   assert.match(studio,/aria-busy=\{saveBusy\}/)
   assert.match(studio,/data-copied=\{copied==='order'\?'true':undefined\}/)
@@ -803,7 +803,7 @@ test('frame trim is shared by preview, star selection, photographic showroom and
   const room=file('../src/components/PersonalRoomPreview.tsx')
   assert.match(studio,/frameAspect=design.physicalArtwork.widthMm\/design.physicalArtwork.heightMm/)
   assert.match(studio,/photoFit,frameAspect\}/)
-  assert.match(studio,/<InteractiveProductFrame finish=\{customFrame\?\.profile\?\?finish\} lightsOn=\{lightsOn\} frameAspect=\{previewAspect\}/)
+  assert.match(studio,/<InteractiveProductFrame finish=\{customGeometry\?\.profile.renderFinish\?\?finish\} lightsOn=\{lightsOn\} frameAspect=\{previewAspect\}/)
   assert.match(preview,/sourcePointInPhoto\(panel.x,panel.y,photoRect\)/)
   assert.match(physical,/sourcePointInPhoto\(screen.x,screen.y,photoRect\)/)
   assert.match(order,/placePhoto\(ctx,prepared,0,0,w,h,fit\)/)
@@ -834,7 +834,7 @@ test('product inspection uses separate real-depth faces and only selected LEDs p
   assert.match(studio,/frameAspect=\{frameAspect\}/)
 })
 
-test('custom supplier configurations are preview-only and standard checkout remains guarded',()=>{const controls=file('../src/components/CustomFrameControls.tsx');assert.match(studio,/if\(customFrame\)\{setOrderError/);assert.match(studio,/if\(customFrame\)\{setSaveError/);assert.match(studio,/if\(customFrame\)\{setSimulationError/);assert.match(studio,/physicalStarIds=\{customFrame\?customLedIds:physicalStarIds\}/);assert.match(controls,/step="\.125"/);assert.match(controls,/Supplier quote required/);assert.match(controls,/matStyle|Mat board/);assert.match(studio,/Return to orderable frame/)})
+test('custom supplier configurations are preview-only and standard checkout remains guarded',()=>{const controls=file('../src/components/CustomFrameControls.tsx');assert.match(studio,/if\(customFrame\)\{setOrderError/);assert.match(studio,/if\(customFrame\)\{setSaveError/);assert.match(studio,/if\(customFrame\)\{setSimulationError/);assert.match(studio,/physicalStarIds=\{customFrame\?customLedIds:physicalStarIds\}/);assert.match(controls,/step="\.125"/);assert.match(controls,/supplier quote required/i);assert.match(controls,/matStyle|Mat board/);assert.match(studio,/Return to orderable frame/)})
 
 test('product surface photography is isolated from artwork and retains local fallbacks',()=>{
   const css=file('../src/components/InteractiveProductFrame.css')
@@ -938,3 +938,12 @@ test('product zoom eases without rebuilding artwork and GPU yaw follows CSS drag
   assert.ok(gpu.includes('(vUv-led.xy)'))
   assert.ok(mesh.includes('z(l.printFront),5,dark,.84'))
  })
+
+test('all supplier styles are visible without opening custom dimensions',()=>{
+ const controls=file('../src/components/CustomFrameControls.tsx')
+ assert.match(controls,/SUPPLIER_PROFILES.filter\(p=>p.depthIn>=1.5\)/)
+ assert.match(controls,/SUPPLIER_PROFILES.filter\(p=>p.depthIn<1.5\)/)
+ assert.ok(controls.indexOf('Deep &amp; ultra-deep frames')<controls.indexOf('!value?<button'))
+ assert.match(studio,/setCustomFrame\(\{\.\.\.initialCustomFrame\(naturalAspect,finish\),profile:id\}\)/)
+ assert.match(studio,/previewMaterial=\{customGeometry\?\.profile.previewMaterial\}/)
+})

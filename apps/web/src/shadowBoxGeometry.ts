@@ -12,7 +12,7 @@ export const DEFAULT_SHADOW_BOX:ShadowBoxConstruction={
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
 export function shadowBoxLayers(usableDepthIn:number,overrides:Partial<ShadowBoxConstruction>={}){
   const c={...DEFAULT_SHADOW_BOX,...overrides}
-  const usable=Number.isFinite(usableDepthIn)?clamp(usableDepthIn,1,8):2.5
+  const usable=Number.isFinite(usableDepthIn)?clamp(usableDepthIn,.875,8):2.5
   const outerDepth=usable+clamp(c.outsideAllowanceIn,.15,.6)
   const glazingFront=clamp(c.glazingSetbackIn,.06,.25)
   const glazingThickness=clamp(c.glazingThicknessIn,.06,.16)

@@ -4,9 +4,10 @@ import {wheelZoom,pinchProductZoom,easeProductZoom,ZOOM_MIN,ZOOM_MAX} from '../p
 import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import {shadowBoxLayers} from '../shadowBoxGeometry'
 import type {ShadowBoxConstruction} from '../shadowBoxGeometry'
+import type {PreviewMaterial} from '../supplierFrameProfiles'
 import './InteractiveProductFrame.css'
 
-type Props={finish:'walnut'|'ebony'|'oak'|'white';lightsOn:boolean;frameAspect:number;depthRatio:number;children:ReactNode;openingWidthIn?:number;openingHeightIn?:number;faceIn?:number;matIn?:number;matStyle?:'none'|'single'|'double';matColor?:'ivory'|'black';innerColor?:'ivory'|'black';construction?:Partial<ShadowBoxConstruction>}
+type Props={finish:'walnut'|'ebony'|'oak'|'white';lightsOn:boolean;frameAspect:number;depthRatio:number;children:ReactNode;openingWidthIn?:number;openingHeightIn?:number;faceIn?:number;matIn?:number;matStyle?:'none'|'single'|'double';matColor?:'ivory'|'black';innerColor?:'ivory'|'black';construction?:Partial<ShadowBoxConstruction>;previewMaterial?:PreviewMaterial}
 const initial={x:-7,y:25}
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
 const nearest=(current:number,target:number)=>current+((target-current+180)%360+360)%360-180
@@ -14,7 +15,7 @@ const edges=['left','right','top','bottom'] as const
 /** WebGL2 scene with layered CSS fallback. Existing live artwork supplies
  * a rigid recessed plane. Inspection cannot change saved camera, print,
  * star geometry or the order. All depth assumptions are provisional. */
-export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,children,openingWidthIn=11,openingHeightIn=14,faceIn=1.25,matIn=0,matStyle='none',matColor='ivory',innerColor='black',construction}:Props){
+export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,children,openingWidthIn=11,openingHeightIn=14,faceIn=1.25,matIn=0,matStyle='none',matColor='ivory',innerColor='black',construction,previewMaterial}:Props){
   const outerWidth=openingWidthIn+2*(faceIn+matIn)
   const outerHeight=openingHeightIn+2*(faceIn+matIn)
   const layers=shadowBoxLayers(depthRatio*outerWidth,construction)
@@ -131,8 +132,8 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
     else return
     event.preventDefault()
   }
-  return <div className="skp-product skp-layered" data-finish={finish} data-lit={lightsOn?'true':'false'}
-    style={{'--art-aspect':frameAspect,'--outer-aspect':outerWidth/outerHeight,
+  return <div className="skp-product skp-layered" data-finish={finish} data-catalog-material={previewMaterial?'true':undefined} data-catalog-grain={previewMaterial?.grain?'true':undefined} data-lit={lightsOn?'true':'false'}
+    style={{...(previewMaterial?{'--catalog-base':'rgb('+previewMaterial.rgb.join(',')+')','--catalog-dark':'rgb('+previewMaterial.rgb.map(n=>Math.round(n*.57)).join(',')+')','--catalog-light':'rgb('+previewMaterial.rgb.map(n=>Math.round(n+(255-n)*.21)).join(',')+')','--catalog-roughness':previewMaterial.roughness}:{}),'--art-aspect':frameAspect,'--outer-aspect':outerWidth/outerHeight,
       '--outer-width-in':outerWidth,'--outer-height-in':outerHeight,
       '--depth-in':layers.outerDepth,'--glazing-front-in':layers.glazingFront,
       '--glazing-back-in':layers.glazingBack,'--glass-thickness-in':layers.glazingThickness,
@@ -167,7 +168,7 @@ export function InteractiveProductFrame({finish,lightsOn,frameAspect,depthRatio,
         {edges.map(edge=><div key={'face-'+edge} className={'skp-moulding skp-moulding-'+edge} aria-hidden="true"/>)}
       </div>
       <GpuShadowBox source={source} orientation={orientation} zoom={displayedZoom}
-        artworkVersion={children} finish={finish} lightsOn={lightsOn}
+        artworkVersion={children} finish={finish} previewMaterial={previewMaterial} lightsOn={lightsOn}
         width={outerWidth} height={outerHeight} openingWidth={openingWidthIn} openingHeight={openingHeightIn}
         face={faceIn} mat={matIn} matStyle={matStyle} matColor={matColor} innerColor={innerColor}
         layers={layers} onReady={setGpuReady}/>

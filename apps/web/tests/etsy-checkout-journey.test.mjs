@@ -221,3 +221,19 @@ test('product zoom accumulates small trackpad deltas and eases monotonically',as
   assert.ok(pinchProductZoom(ZOOM_MIN,20,25)>ZOOM_MIN)
   for(const [a,b] of [[0,100],[100,0],[NaN,100],[100,Infinity],[2,100]])assert.equal(pinchProductZoom(1,a,b),1)
  })
+
+test('supplier collection includes every current public shadowbox style and isolates preview materials',async()=>{
+ const {SUPPLIER_PROFILES,customFrameGeometry,initialCustomFrame}=await import('../src/supplierFrameProfiles.ts')
+ assert.equal(SUPPLIER_PROFILES.length,26)
+ assert.equal(new Set(SUPPLIER_PROFILES.map(p=>p.id)).size,26)
+ assert.equal(SUPPLIER_PROFILES.filter(p=>p.depthIn>=1.5).length,10)
+ for(const p of SUPPLIER_PROFILES){
+  assert.ok(p.faceIn>0&&p.depthIn>0)
+  assert.equal(p.priceCents,null)
+  const g=customFrameGeometry({...initialCustomFrame(11/14,'walnut'),profile:p.id})
+  assert.equal(g.profile.id,p.id)
+  assert.equal(g.outerWidth,g.interiorWidth+2*p.faceIn)
+ }
+ assert.equal(SUPPLIER_PROFILES.find(p=>p.id==='charcoal-satin').depthConflict,true)
+ assert.equal(SUPPLIER_PROFILES.find(p=>p.id==='silver').previewMaterial.rgb.length,3)
+})

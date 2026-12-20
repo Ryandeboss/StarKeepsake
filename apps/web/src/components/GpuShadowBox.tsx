@@ -4,10 +4,11 @@ import {captureProductArtwork} from './productArtworkTexture'
 import type {LedPoint} from './productArtworkTexture'
 import {shadowBoxSurfaces} from './shadowBoxMesh'
 import type {MeshConfig,Surface} from './shadowBoxMesh'
+import type {PreviewMaterial} from '../supplierFrameProfiles'
 
 type Props=MeshConfig&{
  source:RefObject<HTMLDivElement|null>;orientation:RefObject<{x:number;y:number}>;zoom:RefObject<number>;artworkVersion:ReactNode
- finish:'walnut'|'ebony'|'oak'|'white';lightsOn:boolean;onReady:(ready:boolean)=>void
+ finish:'walnut'|'ebony'|'oak'|'white';previewMaterial?:PreviewMaterial;lightsOn:boolean;onReady:(ready:boolean)=>void
 }
 const vertex=`#version 300 es
 precision highp float;
@@ -173,7 +174,7 @@ function createRenderer(gl:WebGL2RenderingContext){
    if(s.kind===4){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
    else{gl.disable(gl.BLEND);gl.depthMask(true)}
    gl.bindTexture(gl.TEXTURE_2D,s.kind===3?art:s.kind===1?side:face)
-   gl.uniform1i(uniforms.uKind,s.kind);gl.uniform3fv(uniforms.uColor,s.color);gl.uniform1f(uniforms.uRough,s.roughness)
+   gl.uniform1i(uniforms.uKind,s.kind);gl.uniform3fv(uniforms.uColor,s.color);gl.uniform1f(uniforms.uRough,s.kind<=1?(props.previewMaterial?.roughness??s.roughness):s.roughness)
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
    for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,2,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,32,offset)}
    gl.drawArrays(gl.TRIANGLES,0,s.data.length/8)
@@ -231,16 +232,16 @@ export function GpuShadowBox(props:Props){
   const gpu=renderer.current;if(!gpu)return
   let canceled=false
   const finish=props.finish
-  const base=finish==='ebony'?[44,45,47]:finish==='white'?[226,224,216]:finish==='oak'?[173,132,86]:[105,81,62]
+  const base=props.previewMaterial?[...props.previewMaterial.rgb]:finish==='ebony'?[44,45,47]:finish==='white'?[226,224,216]:finish==='oak'?[173,132,86]:[105,81,62]
   gpu.solid(gpu.face,base);gpu.solid(gpu.side,base);revision.current++
-  if(finish==='walnut'||finish==='ebony'){
+  if(!props.previewMaterial&&(finish==='walnut'||finish==='ebony')){
    const key=finish==='ebony'?'black':'walnut'
    Promise.all([loadImage('/showroom/nano/'+key+'-face.webp'),loadImage('/showroom/nano/'+key+'-side.webp')]).then(([a,b])=>{
     if(!canceled&&renderer.current===gpu){gpu.upload(gpu.face,a);gpu.upload(gpu.side,b);revision.current++}
    }).catch(()=>{/* solid finish remains */})
   }
   return ()=>{canceled=true}
- },[props.finish])
+ },[props.finish,props.previewMaterial])
  useEffect(()=>{
   const gpu=renderer.current,source=props.source.current
   if(!gpu||!source)return

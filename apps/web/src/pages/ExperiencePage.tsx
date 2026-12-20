@@ -6,7 +6,7 @@ import { SkyMaskEditor } from '../components/SkyMaskEditor'
 import { SkyWorkshopPreview, SkyWorkshopOrientation } from '../components/SkyWorkshopPreview'
 import { InteractiveProductFrame } from '../components/InteractiveProductFrame'
 import { CustomFrameControls } from '../components/CustomFrameControls'
-import { customFrameGeometry, initialCustomFrame, recommendedOpening, supplierProfile } from '../supplierFrameProfiles'
+import { customFrameGeometry, initialCustomFrame, recommendedOpening } from '../supplierFrameProfiles'
 import type { CustomFrame } from '../supplierFrameProfiles'
 import { AssistedDesignRequest } from '../components/AssistedDesignRequest'
 import { WOOD_OPTIONS } from '../components/HomeShowroomOptions'
@@ -1537,7 +1537,8 @@ export function ExperiencePage() {
                   {lightsOn?'Night · LEDs on':'Day · LEDs off'}
                 </button>
               </div>
-            <InteractiveProductFrame finish={customFrame?.profile??finish} lightsOn={lightsOn} frameAspect={previewAspect}
+            <InteractiveProductFrame finish={customGeometry?.profile.renderFinish??finish} lightsOn={lightsOn} frameAspect={previewAspect}
+              previewMaterial={customGeometry?.profile.previewMaterial}
               depthRatio={customGeometry?customGeometry.profile.depthIn/customGeometry.outerWidth:(frameVariant?.depthIn??2.5)/(design.physicalArtwork.widthMm/25.4+2.5)}
               openingWidthIn={customGeometry?.openingWidth??design.physicalArtwork.widthMm/25.4}
               openingHeightIn={customGeometry?.openingHeight??design.physicalArtwork.heightMm/25.4}
@@ -1733,7 +1734,19 @@ export function ExperiencePage() {
             <div className="at-home-spec">
               <span className="at-kicker">MADE FROM YOUR MOMENT</span>
               <h2>Your night, <em>framed.</em></h2>
-              <CustomFrameControls value={customFrame} recommended={suggestedOpening} busy={orderBusy||saveBusy||restoreBusy||simulationBusy}
+              <CustomFrameControls value={customFrame} standardFinish={finish}
+                standardLabel={id=>{const quote=frameQuoteFor(frameQuotes,id);return quote?.mode==='catalog'&&quote.priceCents!=null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(quote.priceCents/100)+' · Orderable':'Orderable · Price on Etsy'}}
+                recommended={suggestedOpening} busy={orderBusy||saveBusy||restoreBusy||simulationBusy}
+                onSelect={id=>{
+                  if(customFrame){setCustomFrame({...customFrame,profile:id});return}
+                  if(id==='walnut'||id==='ebony'){
+                    const choice=WOOD_OPTIONS.find(option=>option.id===id)
+                    if(choice){setFinish(choice.id);setRoom(choice.scene)}
+                    return
+                  }
+                  setCustomPhotoFit(photoFit)
+                  setCustomFrame({...initialCustomFrame(naturalAspect,finish),profile:id})
+                }}
                 onStart={()=>{setCustomPhotoFit(photoFit);setCustomFrame(initialCustomFrame(naturalAspect,finish))}} onChange={setCustomFrame} onReset={()=>setCustomFrame(null)}/>
               <div className="at-frame-catalog-summary">
                 <span className="at-kicker">{customFrame?'CUSTOM ARTWORK OPENING':'RECOMMENDED FRAME SIZE'}</span>
@@ -1744,28 +1757,12 @@ export function ExperiencePage() {
                   disabled={orderBusy||saveBusy} className={previewFit===item.id?'is-selected':''} onClick={()=>customFrame?setCustomPhotoFit(item.id):setPhotoFit(item.id)}>{item.label}</button>)}</div>
                 <small>{customFrame?'Custom fit changes preview stars only.':'Changing fit updates the visible stars and LED selection. Review before saving.'}</small>
               </div>
-              {!customFrame&&<fieldset className="at-home-choice at-home-finish" aria-label="Choose your frame finish">
-                <legend>Choose your frame finish</legend>
-                <div className="at-home-wood-options">{WOOD_OPTIONS.filter(choice=>choice.id!=='oak'||finish==='oak').map(choice=>
-                  <button type="button" key={choice.id} aria-pressed={finish===choice.id}
-                    disabled={orderBusy||saveBusy}
-                    onClick={()=>{setFinish(choice.id);setRoom(choice.scene)}}>
-                    <i className={`at-home-wood-swatch at-swatch-${choice.id}`} aria-hidden="true"/>
-                    <span className="at-finish-check" aria-hidden="true">✓</span>
-                    <strong>{choice.id==='walnut'?'Two-tone walnut':
-                      choice.id==='ebony'?'Matte black':'Natural oak (legacy)'}</strong>
-                    <span className="at-frame-option-depth">{choice.id==='walnut'?'2.5″ deep':choice.id==='ebony'?'3.5″ deep':'Legacy design'}</span>
-                    {choice.id!=='oak'&&<span className="at-supplier-price">{frameQuotes.find(q=>q.id===choice.id)?.mode==='catalog'?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format((frameQuotes.find(q=>q.id===choice.id)?.priceCents??0)/100)+' · Keepsake estimate':'Price on Etsy'}</span>}
-                  </button>)}</div>
-                <small>The selected finish is saved with your design. Select the same finish and size on Etsy. Supplier cost is quoted separately.</small>
-                {finish!=='oak'&&<a className="at-supplier-reference" href={supplierProfile(finish).url} target="_blank" rel="noopener noreferrer">View supplier profile &amp; request current quote ↗</a>}
-              </fieldset>}
               <button type="button" className="at-home-back"
                 onClick={()=>{setCustomFrame(null);setStage('preview');window.scrollTo({top:0,behavior:'auto'})}}>
                 ← Adjust my sky and perspective
               </button>
             </div>
-            {customFrame?<div className="at-customer-order"><strong>Custom design preview</strong><p>Custom sizes, white frames and mat options are not yet available to order. Your standard design remains intact.</p><button className="at-primary at-wide" type="button" onClick={()=>setCustomFrame(null)}>Return to orderable frame</button></div>:<div className="at-customer-order">
+            {customFrame?<div className="at-customer-order"><strong>Custom design preview</strong><p>Additional supplier styles, custom sizes and mats are not yet available to order. Your standard design remains intact.</p><button className="at-primary at-wide" type="button" onClick={()=>setCustomFrame(null)}>Return to orderable frame</button></div>:<div className="at-customer-order">
               <span className="at-kicker">YOUR KEEPSAKE / COMPLETE YOUR DESIGN</span>
               <div className="at-order-led-count">
                 <strong>{displayedPhysicalLedCount} physical LED stars</strong>
