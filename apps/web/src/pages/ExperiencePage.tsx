@@ -6,6 +6,8 @@ import { SkyMaskEditor } from '../components/SkyMaskEditor'
 import { SkyWorkshopPreview, SkyWorkshopOrientation } from '../components/SkyWorkshopPreview'
 import { InteractiveProductFrame } from '../components/InteractiveProductFrame'
 import { CustomFrameControls } from '../components/CustomFrameControls'
+import { scrollToStudioSection } from '../components/studioScroll'
+import { CustomerHelp } from '../components/CustomerHelp'
 import { customFrameGeometry, initialCustomFrame, recommendedOpening } from '../supplierFrameProfiles'
 import type { CustomFrame } from '../supplierFrameProfiles'
 import { AssistedDesignRequest } from '../components/AssistedDesignRequest'
@@ -170,6 +172,7 @@ function WizardLoader({phase}: {phase:AstronomyPhase}) {
 
 export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
   const [stage,setStage]=useState<Stage>('welcome')
+  const helpDialog=useRef<HTMLDialogElement>(null)
   const [starRevealPlaying,setStarRevealPlaying]=useState(false)
   const [starRevealId,setStarRevealId]=useState(0)
   function startStarReveal(){
@@ -1586,6 +1589,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                 <span>Interactive product visualization</span>
                 <span>{customFrame?frameSizeLabel(customFrame.width,customFrame.height):frameLabel} artwork · {previewAspect.toFixed(3)}:1</span>
               </div>
+              <button type="button" className="at-outline at-showroom-review-jump" onClick={()=>scrollToStudioSection('.at-customer-order')}>{customFrame?'Review preview options':'Review your design'} ↓</button>
             </div>
             {customFrame&&<div className="at-physical-count-total"><strong>✦ {customLedIds.size} preview LED stars</strong><span>Custom configuration · production not yet approved</span></div>}
             {!customFrame&&<>
@@ -1761,7 +1765,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
               <h2>Your night, <em>framed.</em></h2>
               <CustomFrameControls value={customFrame} standardFinish={finish}
                 standardLabel={id=>{const quote=frameQuoteFor(frameQuotes,id);return quote?.mode==='catalog'&&quote.priceCents!=null?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(quote.priceCents/100)+' · Orderable':'Orderable · Price on Etsy'}}
-                recommended={suggestedOpening} busy={orderBusy||saveBusy||restoreBusy||simulationBusy}
+                recommended={suggestedOpening} busy={reviewBusy}
                 onSelect={id=>{
                   if(id==='walnut'||id==='ebony'){
                     setCustomFrame(null);
@@ -1800,12 +1804,13 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                 </div>
                 <dl>
                   <div><dt>Your moment</dt><dd>{activeDesign.moment.date} · {activeDesign.moment.exactTimeUnknown?'Time unknown':activeDesign.moment.time??'Time not specified'}<small>{activeDesign.moment.location?.displayName??chosenName}{activeDesign.moment.location?.timeZoneId?' · '+activeDesign.moment.location.timeZoneId:''}</small><button type="button" disabled={reviewBusy} onClick={()=>goToChapter(2)}>Edit moment</button></dd></div>
-                  <div><dt>Frame &amp; artwork</dt><dd>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak'}<small>{frameLabel} · {photoFits.find(item=>item.id===photoFit)?.label??'Whole photo'} · No mat</small><button type="button" disabled={reviewBusy} onClick={()=>document.querySelector('.at-custom-frame')?.scrollIntoView({block:'start',behavior:'auto'})}>Edit frame</button></dd></div>
+                  <div><dt>Frame &amp; artwork</dt><dd>{finish==='walnut'?'Two-tone walnut':finish==='ebony'?'Matte black':'Natural oak'}<small>{frameLabel} · {photoFits.find(item=>item.id===photoFit)?.label??'Whole photo'} · No mat</small><button type="button" disabled={reviewBusy} onClick={()=>scrollToStudioSection('.at-custom-frame')}>Edit frame</button></dd></div>
                   <div className="at-order-led-count"><dt>Illuminated stars</dt><dd><strong>{displayedPhysicalLedCount} physical LED stars</strong><small>Other stars remain printed.</small><button type="button" disabled={reviewBusy} onClick={()=>goToChapter(3)}>Edit your sky</button></dd></div>
                   <div><dt>Price</dt><dd>{frameQuote?.mode==='catalog'&&supportedOrder?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(frameQuote.priceCents/100):'Price on Etsy'}<small>Confirm the final total and delivery on Etsy.</small></dd></div>
                 </dl>
               </div>
               {orderBlockReason&&<p className="at-review-warning" role="status">{orderBlockReason}</p>}
+              <button type="button" className="at-review-help" onClick={()=>helpDialog.current?.showModal()}>Questions about your design or order?</button>
               <label htmlFor="at-order-inscription">A short inscription (optional)</label>
               <input id="at-order-inscription" type="text" maxLength={65}
                 disabled={reviewBusy}
@@ -1970,7 +1975,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
         </div>
       </section>}
     </main>
-    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><span>PERSONAL SKY ATELIER</span></footer>
+    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><button type="button" className="at-footer-help" onClick={()=>helpDialog.current?.showModal()}>Help &amp; frequently asked questions</button></footer>
+    <CustomerHelp dialogRef={helpDialog}/>
     {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle} initialRelightOpen={openRelight}
       onUseRelit={useRelitPhoto} onRestoreOriginal={restoreOriginalPhoto}
       initialMask={savedAlpha} initialDarkness={horizonDarkness} initialReflection={reflectionDarkness}

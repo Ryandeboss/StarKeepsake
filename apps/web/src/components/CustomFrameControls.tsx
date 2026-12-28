@@ -1,6 +1,7 @@
 import {customFrameGeometry,SUPPLIER_PROFILES,snapIn,supplierProfile} from '../supplierFrameProfiles'
 import type {CustomFrame,SupplierProfileId} from '../supplierFrameProfiles'
 import './CustomFrameControls.css'
+import { scrollToStudioSection } from './studioScroll'
 type Props={value:CustomFrame|null;standardFinish:'walnut'|'ebony'|'oak';standardLabel:(id:'walnut'|'ebony')=>string;recommended:{width:number;height:number};busy:boolean;onSelect:(id:SupplierProfileId)=>void;onStart:()=>void;onReset:()=>void;onChange:(v:CustomFrame)=>void}
 export function CustomFrameControls({value,standardFinish,standardLabel,recommended,busy,onSelect,onStart,onReset,onChange}:Props){
  const geometry=value?customFrameGeometry(value):null
@@ -27,7 +28,7 @@ export function CustomFrameControls({value,standardFinish,standardLabel,recommen
   <details className="at-preview-collection">
     <summary>Explore all {SUPPLIER_PROFILES.length} styles <small>24 additional preview styles</small></summary>
     <small>Additional styles, custom dimensions and mats are for preview only.</small>
-    <button type="button" className="at-outline at-frame-preview-jump" onClick={()=>document.querySelector('.at-product-feature')?.scrollIntoView({block:'start',behavior:'auto'})}>View selected frame ↗</button>
+    <button type="button" className="at-outline at-frame-preview-jump" onClick={()=>scrollToStudioSection('.at-product-feature')}>View selected frame ↗</button>
     <div className="at-preview-style-list" role="region" aria-label="Additional frame styles" tabIndex={0}>
     <fieldset disabled={busy}>
       <legend>Deep &amp; ultra-deep frames</legend>

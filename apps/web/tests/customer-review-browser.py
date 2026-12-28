@@ -5,6 +5,7 @@ from pathlib import Path
 from email import policy
 from email.parser import BytesParser
 import json
+import os
 import subprocess
 import time
 import urllib.request
@@ -14,7 +15,8 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"visual-test-results"
 OUT.mkdir(exist_ok=True)
 URL="http://127.0.0.1:4173"
-server=subprocess.Popen(["npm","exec","--","vite","--host","127.0.0.1","--port","4173","--strictPort"],cwd=ROOT)
+# Explicit synthetic listing; no browser navigation to Etsy or external writes.
+server=subprocess.Popen(["npm","exec","--","vite","--host","127.0.0.1","--port","4173","--strictPort"],cwd=ROOT,env={**os.environ,"VITE_ETSY_LISTING_URL":"https://www.etsy.com/listing/1234567890/synthetic-browser-test","VITE_ETSY_LISTING_WALNUT_URL":"","VITE_ETSY_LISTING_EBONY_URL":""})
 try:
     for _ in range(60):
         try:
@@ -57,9 +59,24 @@ try:
         expect(page.locator(".at-owner-simulate")).to_have_count(0)
         expect(page.locator(".at-maker-backup")).to_have_count(0)
         expect(page.locator(".at-preview-collection")).not_to_have_attribute("open","")
-        review.evaluate("(el)=>el.scrollIntoView({block:'start',behavior:'instant'})")
-        assert review.bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
+        def wait_clear_header(page,selector):
+            page.wait_for_function("""selector=>{
+                const el=document.querySelector(selector),header=document.querySelector('.at-header');
+                if(!el||!header)return false;
+                const r=el.getBoundingClientRect(),h=header.getBoundingClientRect();
+                return r.top>=Math.max(0,h.bottom)-2&&r.top<innerHeight-40;
+            }""",arg=selector,timeout=10000)
+        page.get_by_role("button",name="Review your design").click()
+        wait_clear_header(page,".at-customer-order")
         page.screenshot(path=str(OUT/"day3-02-review.png"),animations="disabled")
+        review.get_by_role("button",name="Questions about your design or order?").click()
+        help_dialog=page.get_by_role("dialog",name="A little guidance.")
+        expect(help_dialog).to_be_visible()
+        help_dialog.get_by_text("Will all the stars light up?",exact=True).click()
+        expect(help_dialog.get_by_text("Up to 24 selected stars",exact=False)).to_be_visible()
+        help_dialog.get_by_role("button",name="Return to your design").click()
+        expect(help_dialog).not_to_be_visible()
+        expect(review.locator("#at-order-inscription")).to_have_value("Synthetic browser test")
         page.screenshot(path=str(OUT/"day3-02-full-desktop.png"),full_page=True,animations="disabled")
         page.locator(".at-preview-collection summary").click()
         expect(page.locator(".at-catalog-grid button")).to_have_count(26)
@@ -69,7 +86,7 @@ try:
         expect(page.locator(".at-preview-style-list")).to_be_visible()
         assert page.locator(".at-preview-style-list").evaluate("(el)=>el.scrollHeight>el.clientHeight")
         page.get_by_role("button",name="View selected frame").click()
-        assert page.locator(".at-product-feature").bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
+        wait_clear_header(page,".at-product-feature")
         page.screenshot(path=str(OUT/"day3-03-custom-preview.png"),animations="disabled")
         review.get_by_role("button",name="Return to orderable frame").click()
         expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible()
@@ -172,6 +189,29 @@ try:
         for star,job in zip(expected,plan["stars"]):
             for field in ("hipparcosId","ledIndex","printXMm","printYMm","holeSizeMm"):
                 assert star[field]==job[field],field
+        # Actual customer prepare button: archive failure blocks Etsy, retry with
+        # an already-frozen synthetic design unlocks only its matching listing.
+        archive_ready=False
+        def freeze_mock(route):
+            assert route.request.method=="GET"
+            assert route.request.headers.get("x-design-access-key")==receipt["accessKey"]
+            if not archive_ready:
+                route.fulfill(status=503,json={"error":"Synthetic archive outage"})
+            else:
+                route.fulfill(status=200,json={"archived":True,"frozenAt":"2026-12-19T00:00:00Z","bytes":exported["bytes"]})
+        fresh.route("**/api/production/freeze?designId="+receipt["designId"],freeze_mock)
+        reopened.get_by_role("button",name="Prepare Etsy order",exact=False).click()
+        expect(reopened.get_by_text("Secure manufacturing archive is unavailable",exact=False)).to_be_visible(timeout=90000)
+        expect(reopened.get_by_role("link",name="Continue to Etsy",exact=False)).to_have_count(0)
+        archive_ready=True
+        reopened.get_by_role("button",name="Prepare Etsy order",exact=False).click()
+        etsy=reopened.get_by_role("link",name="Continue to Etsy",exact=False)
+        expect(etsy).to_have_attribute("href","https://www.etsy.com/listing/1234567890/synthetic-browser-test",timeout=90000)
+        expect(reopened.get_by_text("Your design is saved, but not purchased.",exact=False)).to_be_visible()
+        expect(reopened.locator(".at-order-reference")).to_have_text(receipt["designId"])
+        fresh.screenshot(path=str(OUT/"day3-06-synthetic-etsy-ready.png"),animations="disabled")
+        reopened.locator("#at-order-inscription").fill("New version after preparing")
+        expect(etsy).to_have_count(0)
         fresh.close()
         review.locator("#at-order-inscription").fill("Edited synthetic design")
         expect(review.get_by_text("You have unsaved changes.",exact=False)).to_be_visible()
@@ -179,8 +219,8 @@ try:
         if page.locator(".at-preview-collection").get_attribute("open") is not None:
             page.locator(".at-preview-collection summary").click()
         page.set_viewport_size({"width":390,"height":844})
-        review.evaluate("(el)=>el.scrollIntoView({block:'start',behavior:'instant'})")
-        assert review.bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
+        page.get_by_role("button",name="Review your design").click()
+        wait_clear_header(page,".at-customer-order")
         page.screenshot(path=str(OUT/"day3-04-mobile-review.png"),animations="disabled")
         review.get_by_role("button",name="Prepare Etsy order",exact=False).evaluate("(el)=>el.scrollIntoView({block:'center',behavior:'instant'})")
         page.screenshot(path=str(OUT/"day3-04-mobile-order-actions.png"),animations="disabled")

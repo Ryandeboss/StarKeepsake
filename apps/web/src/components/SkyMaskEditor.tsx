@@ -724,10 +724,12 @@ export function SkyMaskEditor({
   }
 
   const busy=saving||aiBusy||!loaded
+  function canLeaveEditor(){
+    return !saving&&!aiBusyRef.current&&(!(undoCount>0||redoCount>0||traceReady)||
+      window.confirm('Leave without applying your photo edits? Your last saved photograph will be kept.'))
+  }
   function closeEditor(){
-    if(saving||aiBusyRef.current)return
-    if((undoCount>0||redoCount>0||traceReady)&&!window.confirm('Leave without applying your photo edits? Your last saved photograph will be kept.'))return
-    onClose()
+    if(canLeaveEditor())onClose()
   }
   function finishCurrentSky(){
     if(busy)return
@@ -851,7 +853,7 @@ export function SkyMaskEditor({
         {showChapters&&onChapterNavigate&&<div className="sky-mask-floating-panel sky-mask-chapter-panel">
           <div className="sky-mask-panel-heading"><strong>Workshop chapters</strong><button type="button" aria-label="Close chapters" onClick={()=>setShowChapters(false)}><StudioToolIcon name="close"/></button></div>
           <nav className="sky-mask-chapters" aria-label="Jump to another workshop chapter">
-            {(['Photograph','Horizon','Moment','Your sky','Keepsake'] as const).map((label,index)=><button type="button" key={label} aria-label={'Chapter '+(index+1)+': '+label} aria-current={index===1?'step':undefined} onClick={()=>{setShowChapters(false);onChapterNavigate(index as ChapterIndex)}}><span>{index+1}</span>{label}</button>)}
+            {(['Photograph','Horizon','Moment','Your sky','Keepsake'] as const).map((label,index)=><button type="button" key={label} aria-label={'Chapter '+(index+1)+': '+label} aria-current={index===1?'step':undefined} onClick={()=>{if(index===1){setShowChapters(false);return}if(canLeaveEditor()){setShowChapters(false);onChapterNavigate(index as ChapterIndex)}}}><span>{index+1}</span>{label}</button>)}
           </nav>
         </div>}
         {showRelight&&<div className="sky-mask-floating-panel sky-mask-ai-panel" role="region" aria-label="Optional AI relighting">

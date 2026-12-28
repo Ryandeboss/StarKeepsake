@@ -14,3 +14,5 @@
 /* Leave room for the sticky chapter header when jumping to customer controls. */
 .at-shell .at-custom-frame,.at-shell .at-product-feature,.at-shell .at-customer-order,.at-shell .at-review-heading{scroll-margin-top:100px}.at-shell .at-review-summary dl>div.at-order-led-count{border:0;border-top:1px solid var(--studio-line-control);padding:12px 0;background:transparent;border-radius:0}
 @media(max-width:1000px){.at-shell .at-custom-frame,.at-shell .at-product-feature,.at-shell .at-customer-order,.at-shell .at-review-heading{scroll-margin-top:150px}}
+
+.at-shell .at-showroom-review-jump{margin:10px 0 0;width:100%;min-height:44px}.at-shell .at-footer-help,.at-shell .at-review-help{padding:8px 0;border:0;background:none;color:var(--studio-gold-light);text-decoration:underline;font:600 14px/1.45 var(--studio-sans);text-align:left;min-height:44px}.at-shell .at-footer-help{text-align:center}.at-shell .at-footer-help:focus-visible,.at-shell .at-review-help:focus-visible{outline:2px solid var(--studio-focus);outline-offset:3px}
