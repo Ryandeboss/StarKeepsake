@@ -69,7 +69,7 @@ def prepare_engraving_preview(
         round(photo_region[3] * PIXELS_PER_MM),
     )
     try:
-        with Image.open(BytesIO(data)) as source:
+        with Image.open(BytesIO(data), formats=sorted(ALLOWED_FORMATS)) as source:
             if source.format not in ALLOWED_FORMATS:
                 raise EngravingInputError("Use a JPG, PNG, or WebP photo.")
 

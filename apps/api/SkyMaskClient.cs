@@ -37,6 +37,8 @@ public sealed class SkyMaskClient(HttpClient http, IConfiguration config)
             "https://fal.run/fal-ai/sam-3/image");
         request.Headers.TryAddWithoutValidation("Authorization", $"Key {key}");
         request.Headers.TryAddWithoutValidation("X-Fal-Store-IO", "0");
+        // Inline result requested; bound any provider-generated CDN media as well.
+        request.Headers.TryAddWithoutValidation("X-Fal-Object-Lifecycle-Preference", "{\"expiration_duration_seconds\":3600}");
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
@@ -59,8 +61,21 @@ public sealed class SkyMaskClient(HttpClient http, IConfiguration config)
             throw new SkyMaskUnavailableException(message);
         }
 
+        const int maxResponse = 28_100_000;
+        if (response.Content.Headers.ContentLength > maxResponse)
+            throw new SkyMaskUnavailableException("The sky mask was too large.");
         await using var responseStream = await response.Content.ReadAsStreamAsync(token);
-        using var json = await JsonDocument.ParseAsync(responseStream,
+        using var resultBuffer = new MemoryStream();
+        var chunk = new byte[64 * 1024];
+        int read;
+        while ((read = await responseStream.ReadAsync(chunk.AsMemory(), token)) > 0)
+        {
+            if (resultBuffer.Length + read > maxResponse)
+                throw new SkyMaskUnavailableException("The sky mask was too large.");
+            resultBuffer.Write(chunk, 0, read);
+        }
+        resultBuffer.Position = 0;
+        using var json = await JsonDocument.ParseAsync(resultBuffer,
             new JsonDocumentOptions { MaxDepth = 12 }, token);
 
         var root = json.RootElement;

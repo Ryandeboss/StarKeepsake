@@ -43,9 +43,17 @@ class EngravingTests(unittest.TestCase):
             self.assertEqual(output.getpixel((100, 100)), 255)
 
     def test_reject_unsupported_format_even_with_photo_extension(self):
-        data = image_bytes(fmt="GIF")
-        with self.assertRaisesRegex(EngravingInputError, "JPG, PNG, or WebP"):
-            prepare_engraving_preview(data)
+        for fmt in ("GIF", "TIFF", "BMP"):
+            with self.subTest(fmt=fmt):
+                data = image_bytes(fmt=fmt)
+                with self.assertRaisesRegex(EngravingInputError, "JPG, PNG, or WebP"):
+                    prepare_engraving_preview(data)
+
+    def test_decoder_is_restricted_before_format_detection(self):
+        real_open = Image.open
+        with patch("engraving.Image.open", wraps=real_open) as decoder:
+            prepare_engraving_preview(image_bytes(fmt="PNG"))
+            self.assertEqual(decoder.call_args.kwargs["formats"], ["JPEG", "PNG", "WEBP"])
 
     def test_reject_corrupt_and_empty_input(self):
         for data in (b"", b"not an image"):

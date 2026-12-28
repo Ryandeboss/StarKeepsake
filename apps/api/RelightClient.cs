@@ -54,6 +54,8 @@ public sealed class RelightClient(HttpClient http, IConfiguration config)
         using var request = new HttpRequestMessage(HttpMethod.Post,"https://fal.run/fal-ai/image-editing/time-of-day");
         request.Headers.TryAddWithoutValidation("Authorization","Key "+config["Fal:ApiKey"]);
         request.Headers.TryAddWithoutValidation("X-Fal-Store-IO","0");
+        // Inline result requested; bound any provider-generated CDN media as well.
+        request.Headers.TryAddWithoutValidation("X-Fal-Object-Lifecycle-Preference", "{\"expiration_duration_seconds\":3600}");
         request.Content = new StringContent(JsonSerializer.Serialize(new {
             image_url = $"data:{mime};base64,{Convert.ToBase64String(image)}",
             prompt = prompt + ". Preserve composition, people, faces, clothing and objects; change only lighting and atmosphere.",
