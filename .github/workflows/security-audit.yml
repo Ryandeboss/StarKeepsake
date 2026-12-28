@@ -7,12 +7,16 @@ on:
       - 'apps/web/package-lock.json'
       - '.github/workflows/security-audit.yml'
       - 'services/design-engine/requirements.txt'
+      - 'apps/api/**.csproj'
+      - 'apps/web/src/skyBlend.ts'
   pull_request:
     paths:
       - 'apps/web/package.json'
       - 'apps/web/package-lock.json'
       - '.github/workflows/security-audit.yml'
       - 'services/design-engine/requirements.txt'
+      - 'apps/api/**.csproj'
+      - 'apps/web/src/skyBlend.ts'
   workflow_dispatch:
 
 permissions:
@@ -73,4 +77,85 @@ jobs:
           name: npm-security-audit
           path: apps/web/security-results/
           if-no-files-found: error
+          retention-days: 14
+
+  python-audit:
+    name: Python resolved dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve and audit design-engine requirements
+        run: |
+          mkdir -p security-results
+          python -m venv /tmp/engine-audit
+          /tmp/engine-audit/bin/pip install -r services/design-engine/requirements.txt
+          /tmp/engine-audit/bin/pip freeze > security-results/python-resolved.txt
+          python -m pip install pip-audit
+          pip-audit --strict --format json -r security-results/python-resolved.txt > security-results/python-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-security-audit
+          path: security-results/
+          retention-days: 14
+  dotnet-audit:
+    name: .NET transitive dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Audit restored NuGet graph
+        run: |
+          mkdir -p security-results
+          dotnet restore StarKeepsake.slnx -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905
+          dotnet list StarKeepsake.slnx package --vulnerable --include-transitive --format json > security-results/dotnet-audit.json
+          python - <<'PY'
+          import json
+          report=json.load(open('security-results/dotnet-audit.json'))
+          assert 'projects' in report, 'Missing NuGet audit report'
+          count=0
+          for project in report['projects']:
+              for framework in project.get('frameworks',[]):
+                  for package in framework.get('topLevelPackages',[])+framework.get('transitivePackages',[]):
+                      for advisory in package.get('vulnerabilities',[]):
+                          count+=1
+                          print(package.get('id'),advisory)
+          print('NuGet package/advisory occurrences:',count)
+          assert count==0
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dotnet-security-audit
+          path: security-results/
+          retention-days: 14
+  browser-model-audit:
+    name: Browser model library advisory inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Audit pinned CDN package versions
+        run: |
+          mkdir -p security-results /tmp/sky-model-audit
+          cd /tmp/sky-model-audit
+          npm init -y >/dev/null
+          npm install --package-lock-only --ignore-scripts --save-exact @tensorflow/tfjs@4.22.0 @tensorflow-models/deeplab@0.2.2
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/security-results/"
+          npm audit --package-lock-only --audit-level=high --json > "$GITHUB_WORKSPACE/security-results/model-package-audit.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-model-security-audit
+          path: security-results/
           retention-days: 14

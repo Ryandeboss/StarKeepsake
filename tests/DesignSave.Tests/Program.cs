@@ -114,6 +114,7 @@ using(var client=new HttpClient(handler))
     Check(handler.Requests==4,"retention scans only required metadata tables");
     Check(!root.GetRawText().Contains("access_key_hash")&&!root.GetRawText().Contains("design_json"),"no private content in retention report");
 }
+await PrivateEndpointSecurity.RunAsync(Check);
 sealed class RetentionFixtureHandler : HttpMessageHandler
 {
     public int Requests {get;private set;}
