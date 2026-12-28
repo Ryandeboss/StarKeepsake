@@ -1,0 +1,76 @@
+name: Dependency security audit
+
+on:
+  push:
+    paths:
+      - 'apps/web/package.json'
+      - 'apps/web/package-lock.json'
+      - '.github/workflows/security-audit.yml'
+      - 'services/design-engine/requirements.txt'
+  pull_request:
+    paths:
+      - 'apps/web/package.json'
+      - 'apps/web/package-lock.json'
+      - '.github/workflows/security-audit.yml'
+      - 'services/design-engine/requirements.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    name: npm dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Audit the actual checked-in lockfile. Do not run package install scripts,
+      # auto-upgrade packages or conceal advisories via npm audit fix --force.
+      - name: Collect both audit scopes
+        shell: bash
+        run: |
+          mkdir -p security-results
+          set +e
+          npm audit --package-lock-only --json --audit-level=high > security-results/npm-all.json
+          all_status=$?
+          npm audit --package-lock-only --omit=dev --json --audit-level=high > security-results/npm-production.json
+          prod_status=$?
+          set -e
+          printf '%s\n' "$all_status" > security-results/npm-all.exit
+          printf '%s\n' "$prod_status" > security-results/npm-production.exit
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          let failed=false;
+          for (const scope of ['all','production']) {
+            const path='security-results/npm-'+scope;
+            const exit=Number(fs.readFileSync(path+'.exit','utf8'));
+            let report;
+            try {report=JSON.parse(fs.readFileSync(path+'.json','utf8'))}
+            catch {console.error(scope+': audit report is not valid JSON');failed=true;continue}
+            if(report.error||!report.metadata?.vulnerabilities||!report.vulnerabilities){
+              console.error(scope+': registry audit unavailable or invalid response');failed=true;continue;
+            }
+            const counts=report.metadata.vulnerabilities;
+            console.log(scope+' dependency counts: '+JSON.stringify(counts));
+            for(const [name,entry] of Object.entries(report.vulnerabilities)){
+              const advisories=entry.via.filter(v=>typeof v==='object').map(v=>({title:v.title,url:v.url,range:v.range}));
+              console.log(JSON.stringify({scope,name,severity:entry.severity,direct:entry.isDirect,range:entry.range,fixAvailable:entry.fixAvailable,advisories}));
+            }
+            if(exit!==0||counts.high>0||counts.critical>0)failed=true;
+          }
+          if(failed)process.exitCode=1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npm-security-audit
+          path: apps/web/security-results/
+          if-no-files-found: error
+          retention-days: 14

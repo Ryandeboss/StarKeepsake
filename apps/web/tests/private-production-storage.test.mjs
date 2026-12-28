@@ -155,3 +155,58 @@ test('simulated order supports fast owner authentication and per-ID reconciliati
   assert.match(ui,/encodeURIComponent\(receipt\.designId\)/)
   assert.doesNotMatch(server,/\/api\/admin\/production\/sync/)
 })
+
+// Regression: credentials are sent only to the configured HTTPS authority.
+test('private upstream authorization rejects redirects and invalid backend configuration',async()=>{
+  const {authorizeDesign,authorizePaidJob,authorizeOwner,authorizedDesignAsset}=await import('../server/archiveAccess.js')
+  const originalFetch=globalThis.fetch
+  const originalBackend=process.env.VITE_API_BASE_URL
+  const calls=[]
+  const id='SK-0123456789ABCDEF',key='a'.repeat(43),owner='b'.repeat(43)
+  const req=new Request('https://example.invalid/api/production/archive',{
+    headers:{'X-Starkeepsake-Admin-Key':owner}
+  })
+  try{
+    process.env.VITE_API_BASE_URL='https://authority.example.invalid/'
+    globalThis.fetch=async(url,options)=>{
+      calls.push({url,options})
+      // Model fetch's redirect:error behavior without making an external request.
+      if(options.redirect==='error')throw new TypeError('Redirect rejected')
+      throw new Error('Credential-bearing fetch did not reject redirects')
+    }
+    for(const action of [()=>authorizeDesign(id,key),()=>authorizePaidJob(req,'77','88'),
+      ()=>authorizeOwner(req),()=>authorizedDesignAsset(id,key,'original')]){
+      await assert.rejects(action,/Redirect rejected/)
+    }
+    assert.equal(calls.length,4)
+    for(const {url,options} of calls){
+      assert.equal(new URL(url).origin,'https://authority.example.invalid')
+      assert.equal(options.redirect,'error')
+      assert.equal(options.cache,'no-store')
+      assert.ok(options.signal instanceof AbortSignal)
+    }
+    const count=calls.length
+    await assert.rejects(()=>authorizeDesign('../private',key),/Invalid saved-design/)
+    await assert.rejects(()=>authorizePaidJob(req,'../77','88'),/Invalid Etsy receipt/)
+    assert.equal(calls.length,count)
+    for(const invalid of ['http://authority.example.invalid','https://user:pass@authority.example.invalid','https://authority.example.invalid/?redirect=1','https://authority.example.invalid/#key']){
+      process.env.VITE_API_BASE_URL=invalid
+      await assert.rejects(()=>authorizeDesign(id,key),/authorization service unavailable/)
+    }
+    assert.equal(calls.length,count)
+    process.env.VITE_API_BASE_URL='https://authority.example.invalid'
+    globalThis.fetch=async()=>Response.json({designId:'SK-FFFFFFFFFFFFFFFF',design:{},preferences:{}})
+    await assert.rejects(()=>authorizeDesign(id,key),/Saved design does not match/)
+  }finally{
+    globalThis.fetch=originalFetch
+    if(originalBackend===undefined)delete process.env.VITE_API_BASE_URL
+    else process.env.VITE_API_BASE_URL=originalBackend
+  }
+})
+test('studio response headers prevent framing and suppress referrer information',()=>{
+  const config=JSON.parse(read('../vercel.json'))
+  const headers=Object.fromEntries(config.headers.find(rule=>rule.source==='/:path*').headers.map(h=>[h.key.toLowerCase(),h.value]))
+  assert.equal(headers['x-frame-options'],'DENY')
+  assert.equal(headers['x-content-type-options'],'nosniff')
+  assert.equal(headers['referrer-policy'],'no-referrer')
+})

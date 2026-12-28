@@ -19,10 +19,15 @@ export class PrivateAccessError extends Error{
   constructor(message,status=401){super(message);this.status=status;}
 }
 function backend(){
-  const raw=process.env.VITE_API_BASE_URL||'';
-  if(!/^https:\/\//.test(raw))throw new PrivateAccessError(
-    'Private manufacturing authorization service unavailable.',503);
-  return raw.replace(/\/$/,'');
+  try{
+    const url=new URL(process.env.VITE_API_BASE_URL||'');
+    if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)
+      throw Error('Invalid private backend URL');
+    return url.toString().replace(/\/$/,'');
+  }catch{
+    throw new PrivateAccessError(
+      'Private manufacturing authorization service unavailable.',503);
+  }
 }
 async function authorizedJson(res){
   if(!res.ok){
@@ -39,7 +44,7 @@ export async function authorizeOwner(req){
   if(key.length<32||key.length>256)
     throw new PrivateAccessError('Owner access key required.',401);
   await authorizedJson(await fetch(backend()+'/api/admin/designs',{
-    cache:'no-store',redirect:'error',
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),
     headers:{'X-Starkeepsake-Admin-Key':key},
   }));
   return true;
@@ -50,7 +55,7 @@ export async function authorizedDesignAsset(id,key,type){
   if(!DESIGN_RE.test(id)||!KEY_RE.test(key))
     throw new PrivateAccessError('Private design reference invalid.',401);
   const res=await fetch(backend()+'/api/designs/'+id+'/assets/'+type,{
-    cache:'no-store',redirect:'error',
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),
     headers:{'X-Design-Access-Key':key},
   });
   if(!res.ok){
@@ -68,7 +73,7 @@ export async function authorizeDesign(id,key){
   if(!DESIGN_RE.test(id)||!KEY_RE.test(key))
     throw new PrivateAccessError('Invalid saved-design credentials.',401);
   const res=await fetch(backend()+'/api/designs/'+id,{
-    cache:'no-store',headers:{'X-Design-Access-Key':key}});
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),headers:{'X-Design-Access-Key':key}});
   const design=await authorizedJson(res);
   if(design.designId!==id||!design.design||!design.preferences)
     throw new PrivateAccessError('Saved design does not match.',401);
@@ -83,13 +88,13 @@ export async function authorizePaidJob(req,receipt,transaction,forWrite=false){
   const url=backend();
   const item=await authorizedJson(await fetch(
     url+'/api/admin/production/jobs/'+receipt+'/'+transaction+'/design',{
-      cache:'no-store',headers:{'X-Starkeepsake-Admin-Key':key}}));
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),headers:{'X-Starkeepsake-Admin-Key':key}}));
   if(!DESIGN_RE.test(item.designId))
     throw new PrivateAccessError('Paid Etsy item not matched to design.',404);
   if(forWrite){
     const payload=await authorizedJson(await fetch(
       url+'/api/admin/production/orders',{
-        cache:'no-store',headers:{'X-Starkeepsake-Admin-Key':key}}));
+        cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),headers:{'X-Starkeepsake-Admin-Key':key}}));
     const job=(payload.jobs||[]).find(row=>
       String(row.receipt_id)===receipt&&
       String(row.transaction_id)===transaction&&
