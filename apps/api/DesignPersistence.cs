@@ -21,7 +21,7 @@ public sealed class DesignPersistenceOptions
         Uri.TryCreate(ProjectUrl, UriKind.Absolute, out var url) &&
         url.Scheme == Uri.UriSchemeHttps &&
         url.Host.EndsWith(".supabase.co", StringComparison.OrdinalIgnoreCase) &&
-        url.AbsolutePath == "/" &&
+        url.AbsolutePath == "/" && url.UserInfo == "" &&
         url.Query == "" && url.Fragment == "" &&
         (SecretKey.StartsWith("sb_secret_", StringComparison.Ordinal) ||
          SecretKey.StartsWith("eyJ", StringComparison.Ordinal)) &&
@@ -305,6 +305,68 @@ public sealed class DesignRepository
         return summaries;
     }
 
+    // Owner-only age review. All linked order/material rows block draft expiry.
+    // This is deliberately read-only: Etsy reconciliation and Blob/Storage
+    // cleanup must be verified before a cross-store delete is ever enabled.
+    public async Task<object> RetentionReviewAsync(CancellationToken ct)
+    {
+        const int batchSize = 100;
+        var now = DateTimeOffset.UtcNow;
+        var cutoff = now.AddDays(-90);
+        async Task<JsonElement> Rows(string relativePath)
+        {
+            using var request = NewRequest(HttpMethod.Get, relativePath);
+            using var response = await _http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) throw new HttpRequestException("Retention review unavailable.");
+            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken:ct);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Retention metadata unavailable.");
+            return doc.RootElement.Clone();
+        }
+        var rows = await Rows("rest/v1/customer_designs?select=design_id,created_at&created_at=lte."+
+            Uri.EscapeDataString(cutoff.ToString("O"))+"&order=created_at.asc,design_id.asc&limit=101");
+        var candidates = rows.EnumerateArray().Take(batchSize).Select(row => (
+            Id:row.GetProperty("design_id").GetString()!,
+            Created:row.GetProperty("created_at").GetDateTimeOffset())).ToArray();
+        if (candidates.Any(row => !DesignSecurity.ValidId(row.Id) || row.Created > cutoff))
+            throw new InvalidDataException("Unexpected retention metadata.");
+        var linked = new HashSet<string>(StringComparer.Ordinal);
+        if(candidates.Length>0)
+        {
+            // Query small groups, with an explicit row cap. If a group hits
+            // the cap, fail closed: every ID in that group is held for review.
+            foreach (var table in new[]{"etsy_order_items","production_jobs","job_material_plans"})
+            {
+                foreach(var group in candidates.Select(row=>row.Id).Where(id=>!linked.Contains(id)).Chunk(25))
+                {
+                    var references = await Rows("rest/v1/"+table+"?select=design_id&design_id=in.("+
+                        string.Join(",",group)+")&limit=500");
+                    if(references.GetArrayLength()>=500)
+                    {
+                        foreach(var id in group)linked.Add(id);
+                        continue;
+                    }
+                    foreach(var row in references.EnumerateArray())
+                    {
+                        var id=row.GetProperty("design_id").GetString();
+                        if(id is null||!group.Contains(id))throw new InvalidDataException("Unexpected linked design metadata.");
+                        linked.Add(id);
+                    }
+                }
+            }
+        }
+        return new {
+            mode="DRY_RUN_ONLY", checkedAtUtc=now, cutoffUtc=cutoff,
+            unpaidDays=90, paidAfterDeliveryOrDisputeDays=90,
+            localDraftDays=30, supportYears=1, accountingYears=7,
+            scanned=candidates.Length, truncated=rows.GetArrayLength()>batchSize,
+            linked=candidates.Count(row=>linked.Contains(row.Id)),
+            candidates=candidates.Select(row=>new {designId=row.Id,createdAtUtc=row.Created,
+                status=linked.Contains(row.Id)?"HOLD_ORDER_REFERENCE":"REVIEW_UNPAID_CANDIDATE"}),
+            deletionEnabled=false,
+            note="No files deleted. Verify complete Etsy reconciliation, owner simulations, legal/dispute holds, private assets, archives and backups before enabling deletion."
+        };
+    }
+
     public async Task<SavedDesignRow?> FindAsync(string id, CancellationToken ct)
     {
         using var request = NewRequest(HttpMethod.Get,
@@ -362,6 +424,22 @@ public static class DesignPersistenceEndpoints
             catch (Exception ex) when (ex is HttpRequestException or JsonException or
                 InvalidDataException or InvalidOperationException)
             { return Results.Problem("Saved designs listing is temporarily unavailable.", statusCode: 503); }
+        }).RequireRateLimiting("production-admin");
+
+        app.MapGet("/api/admin/designs/retention", async (HttpContext context,
+            EtsyConnectionOptions admin, DesignPersistenceOptions options, DesignRepository repository) =>
+        {
+            context.Response.Headers.CacheControl = "private, no-store";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            var provided = context.Request.Headers["X-Starkeepsake-Admin-Key"].ToString();
+            if (admin.AdminSetupKey.Length < 32 || provided.Length > 256 ||
+                string.IsNullOrWhiteSpace(provided) ||
+                !EtsyOAuthProtocol.SecureEquals(provided, admin.AdminSetupKey))
+                return Results.Unauthorized();
+            if (!options.IsConfigured) return Results.StatusCode(503);
+            try { return Results.Ok(await repository.RetentionReviewAsync(context.RequestAborted)); }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidDataException or InvalidOperationException or FormatException)
+            { return Results.Problem("Retention review temporarily unavailable.", statusCode:503); }
         }).RequireRateLimiting("production-admin");
 
         app.MapPost("/api/designs", async (HttpContext context,

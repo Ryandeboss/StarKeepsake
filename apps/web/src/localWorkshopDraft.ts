@@ -1,3 +1,4 @@
+import { LOCAL_DRAFT_MAX_AGE_MS } from './customerPolicy.ts'
 import type { DesignSpec } from './designSpec'
 import type { LocationCandidate } from './api'
 import type { WorkshopDetection } from './skyBlend'
@@ -8,7 +9,7 @@ import type { AbovePhotoFitMode } from './frameSkyBalance'
 const DB_NAME = 'starkeepsake-local-workshop'
 const STORE_NAME = 'workshop-drafts'
 const KEY = 'current-draft'
-const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const MAX_AGE_MS = LOCAL_DRAFT_MAX_AGE_MS
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 export type DraftStage = 'welcome'|'detecting'|'choice'|'refine'|'moment'|'calculating'|'preview'|'home'
 export type LocalWorkshopDraft = {
@@ -132,13 +133,18 @@ function serialize<T>(run:()=>Promise<T>):Promise<T>{
 }
 
 export async function readLocalWorkshopDraft():Promise<LocalWorkshopDraft|null>{
-  await mutations.catch(()=>undefined)
-  const value=await transact<unknown>('readonly',store=>store.get(KEY))
-  if(!isUsableLocalDraft(value)){
-    if(value)await clearLocalWorkshopDraft()
-    return null
-  }
-  return value
+  // Read and expire in one serialized read/write transaction; a later save
+  // from another tab cannot be deleted by a delayed stale read.
+  return serialize(async()=>{
+    const value=await transact<unknown>('readwrite',store=>{
+      const request=store.get(KEY)
+      request.addEventListener('success',()=>{
+        if(request.result&&!isUsableLocalDraft(request.result))store.delete(KEY)
+      })
+      return request
+    })
+    return isUsableLocalDraft(value)?value:null
+  })
 }
 export function writeLocalWorkshopDraft(draft:LocalWorkshopDraft):Promise<void>{
   return serialize(async()=>{await transact<IDBValidKey>('readwrite',store=>store.put(draft,KEY))})

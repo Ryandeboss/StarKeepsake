@@ -28,3 +28,13 @@ test('private access keys are not part of the local draft contract',()=>{
   const keys=['accessKey','secret','keyHash','customerEmail','privateLink']
   assert.ok(keys.every(k=>!Object.keys(sample).includes(k)))
 })
+
+test('approved policy uses 30 days for local expiry and preserves precise boundary',async()=>{
+ const {LOCAL_DRAFT_MAX_AGE_MS,RETENTION_TARGETS,SUPPORT_EMAIL}=await import('../src/customerPolicy.ts')
+ const now=Date.now()
+ assert.equal(isUsableLocalDraft({...sample,savedAtMs:now-LOCAL_DRAFT_MAX_AGE_MS},now),true)
+ assert.equal(isUsableLocalDraft({...sample,savedAtMs:now-LOCAL_DRAFT_MAX_AGE_MS-1},now),false)
+ assert.equal(RETENTION_TARGETS.unpaidDays,90)
+ assert.equal(RETENTION_TARGETS.paidAfterDeliveryOrDisputeDays,90)
+ assert.equal(SUPPORT_EMAIL,'ryanclark173@gmail.com')
+})

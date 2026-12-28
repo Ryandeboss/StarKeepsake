@@ -1,4 +1,5 @@
 import type {RefObject} from 'react'
+import {SUPPORT_EMAIL,shopPolicies,privacyTopics} from '../customerPolicy'
 import './CustomerHelp.css'
 
 const questions=[
@@ -18,6 +19,15 @@ export function CustomerHelp({dialogRef}:{dialogRef:RefObject<HTMLDialogElement|
     </header>
     <p>Your current design stays open while you read these answers.</p>
     <div className="sk-help-questions">{questions.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+    <section className="sk-help-contact" aria-label="Customer support">
+      <h3>Contact StarKeepsake</h3>
+      <a href={'mailto:'+SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a>
+      <p>We aim to respond within two business days. For an Etsy purchase, use Etsy Messages with your order number and Design ID. Keep private editing links private.</p>
+    </section>
+    <div className="sk-help-questions sk-help-policies">
+      <details><summary>Shop policies</summary>{shopPolicies.map(([title,body])=><section key={title}><h3>{title}</h3><p>{body}</p></section>)}</details>
+      <details><summary>Privacy and data retention</summary>{privacyTopics.map(([title,body])=><section key={title}><h3>{title}</h3><p>{body}</p></section>)}</details>
+    </div>
     <button type="button" className="sk-help-return" onClick={()=>dialogRef.current?.close()}>Return to your design</button>
   </dialog>
 }

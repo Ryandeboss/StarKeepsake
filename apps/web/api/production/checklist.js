@@ -1,6 +1,6 @@
 import {get,list,put} from '@vercel/blob';
 import {authorizePaidJob,checklistPrefix,STEP_IDS,
-  responseJson,errorResponse} from '../../server/archiveAccess.js';
+  responseJson,errorResponse,readBoundedJson} from '../../server/archiveAccess.js';
 
 const stepPath=(prefix,id)=>prefix+'step-'+id+'.json';
 async function readProgress(prefix){
@@ -34,7 +34,7 @@ async function handler(request){
     if(!update){
       return responseJson({durable:true,progress:await readProgress(prefix)});
     }
-    const body=await request.json();
+    const body=await readBoundedJson(request,4096);
     if(!STEP_IDS.has(body?.stepId)||typeof body.checked!=='boolean')
       return responseJson({error:'Invalid step or checked state.'},400);
     const record={stepId:body.stepId,checked:body.checked,

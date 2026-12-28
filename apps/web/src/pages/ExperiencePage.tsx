@@ -1215,7 +1215,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
             <span><strong>Preparing your new photograph…</strong>
               <small>Reading its size and getting the sky detector ready.</small></span>
           </div>}
-          <small>{photo?'Your photo and choices remain on this device for up to 30 days, unless you clear the draft. Other users of this browser may see them.':'JPG, PNG or WebP · up to 10 MB · Choose a sharp original photograph for the best print. Sky detection runs on your device.'}</small>
+          <small>{photo?'Your browser draft expires 30 days after the last save and is removed when the studio next checks it. Clear your draft on shared devices.':'JPG, PNG or WebP · up to 10 MB · Choose a sharp original photograph for the best print. Sky detection runs on your device.'}</small>
           {error&&<p className="at-error" role="alert">{error}</p>}
         </div>
         <div className={`at-welcome-art ${dragging?'is-dragging':''}`}
@@ -1975,7 +1975,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
         </div>
       </section>}
     </main>
-    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><button type="button" className="at-footer-help" onClick={()=>helpDialog.current?.showModal()}>Help &amp; frequently asked questions</button></footer>
+    <footer className="at-footer"><span>✳ STARKEEPSAKE</span><span>THE BEAUTY OF A NIGHT, HELD FOREVER.</span><button type="button" className="at-footer-help" onClick={()=>helpDialog.current?.showModal()}>Help, contact &amp; policies</button></footer>
     <CustomerHelp dialogRef={helpDialog}/>
     {stage==='refine'&&photo&&<SkyMaskEditor key={photoUrl} file={photo} relightingStyle={relightingStyle} initialRelightOpen={openRelight}
       onUseRelit={useRelitPhoto} onRestoreOriginal={restoreOriginalPhoto}

@@ -33,7 +33,8 @@ builder.Services.AddHttpClient<DesignEngineClient>(client =>
 builder.Services.AddHttpClient<SkyMaskClient>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(90);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Logging.AddFilter("System.Net.Http.HttpClient.SkyMaskClient", LogLevel.Warning);
 
 builder.Services.AddHttpClient<RelightClient>(client => client.Timeout = TimeSpan.FromSeconds(125))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -45,18 +46,9 @@ builder.Services.AddCors(options =>
     options.AddPolicy("web", policy =>
     {
         policy
-            .SetIsOriginAllowed(origin =>
-            {
-                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                {
-                    return false;
-                }
-
-                return uri.Host.Equals("starkeepsake.vercel.app", StringComparison.OrdinalIgnoreCase)
-                    || uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)
-                    || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-                    || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
-            })
+            .SetIsOriginAllowed(origin => WebOriginPolicy.IsAllowed(origin,
+                builder.Environment.IsDevelopment(),
+                builder.Configuration.GetSection("Web:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>()))
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
@@ -194,7 +186,7 @@ builder.Services.AddSingleton(
 builder.Services.AddHttpClient<DesignRepository>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(60);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Logging.AddFilter("System.Net.Http.HttpClient.DesignRepository", LogLevel.Warning);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(opts =>
 {

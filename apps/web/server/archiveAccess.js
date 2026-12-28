@@ -110,3 +110,25 @@ export function errorResponse(error){
   return responseJson({error:error instanceof PrivateAccessError?
     error.message:'Private manufacturing storage unavailable.'},status);
 }
+
+/** Bound bytes even when a client omits or lies about Content-Length. Only
+ * small control JSON comes through these routes; actual ZIP bytes use Blob. */
+export async function readBoundedJson(request,limit=64*1024){
+  const declared=request.headers.get('content-length');
+  if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>limit))
+    throw new PrivateAccessError('Request is too large.',413);
+  if(!request.body)throw new PrivateAccessError('JSON request required.',400);
+  const reader=request.body.getReader(),chunks=[];
+  let size=0;
+  try{
+    while(true){const {done,value}=await reader.read();if(done)break;
+      size+=value.byteLength;
+      if(size>limit){await reader.cancel().catch(()=>{});throw new PrivateAccessError('Request is too large.',413)}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock()}
+  const data=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}
+  try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}
+  catch{throw new PrivateAccessError('Invalid JSON request.',400)}
+}

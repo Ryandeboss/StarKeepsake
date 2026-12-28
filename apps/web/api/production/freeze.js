@@ -1,7 +1,7 @@
 import {handleUpload} from '@vercel/blob/client';
 import {list} from '@vercel/blob';
 import {authorizeDesign,frozenPath,DESIGN_RE,KEY_RE,
-  PrivateAccessError,errorResponse,responseJson} from '../../server/archiveAccess.js';
+  PrivateAccessError,errorResponse,responseJson,readBoundedJson} from '../../server/archiveAccess.js';
 
 async function frozenBlob(id){
   const path=frozenPath(id);
@@ -21,7 +21,7 @@ async function handler(request){
   }
   if(request.method!=='POST')return responseJson({error:'Method not allowed.'},405);
   try{
-    const body=await request.json();
+    const body=await readBoundedJson(request);
     const result=await handleUpload({
       request,body,
       onBeforeGenerateToken:async (pathname,clientPayload)=>{

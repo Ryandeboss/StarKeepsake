@@ -86,3 +86,47 @@ Check(!DesignSecurity.ValidRelitSelection("{}",true),"unexpected AI asset reject
 Check(DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"moonlight\"}",true),"accepted AI version metadata and asset match");
 Check(!DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"moonlight\"}",false),"missing accepted AI asset rejected");
 Check(!DesignSecurity.ValidRelitSelection("{\"photoSource\":\"relit\",\"relightingStyle\":\"arbitrary\"}",true),"invalid AI style rejected");
+
+Check(WebOriginPolicy.IsAllowed("https://starkeepsake.vercel.app",false,Array.Empty<string>()), "production origin allowed");
+Check(!WebOriginPolicy.IsAllowed("https://unrelated-site.vercel.app",false,Array.Empty<string>()), "unrelated Vercel tenants denied");
+Check(!WebOriginPolicy.IsAllowed("http://starkeepsake.vercel.app",false,Array.Empty<string>()), "HTTP storefront origin denied");
+Check(!WebOriginPolicy.IsAllowed("https://starkeepsake.vercel.app.evil.invalid",false,Array.Empty<string>()), "lookalike origin denied");
+Check(!WebOriginPolicy.IsAllowed("http://localhost:5173",false,Array.Empty<string>()), "loopback excluded in production");
+Check(WebOriginPolicy.IsAllowed("http://localhost:5173",true,Array.Empty<string>()), "local development allowed");
+Check(WebOriginPolicy.IsAllowed("https://preview.example.invalid",false,new[]{"https://preview.example.invalid"}), "explicit preview allowed");
+Check(!WebOriginPolicy.IsAllowed("https://user@starkeepsake.vercel.app",false,Array.Empty<string>()), "embedded credentials denied");
+options.ProjectUrl = "https://user@example.supabase.co/";
+Check(!options.IsConfigured, "Supabase URL cannot include embedded credentials");
+
+// Retention report uses synthetic metadata only, and never performs a delete.
+options.ProjectUrl = "https://example.supabase.co/";
+using(var handler=new RetentionFixtureHandler())
+using(var client=new HttpClient(handler))
+{
+    var repo=new DesignRepository(client,options);
+    using var report=JsonDocument.Parse(JsonSerializer.Serialize(await repo.RetentionReviewAsync(CancellationToken.None)));
+    var root=report.RootElement;
+    Check(root.GetProperty("mode").GetString()=="DRY_RUN_ONLY" && !root.GetProperty("deletionEnabled").GetBoolean(),"retention is read-only");
+    Check(root.GetProperty("scanned").GetInt32()==2 && root.GetProperty("linked").GetInt32()==1,"aged designs and linked order counted");
+    var candidates=root.GetProperty("candidates").EnumerateArray().ToArray();
+    Check(candidates.Single(row=>row.GetProperty("designId").GetString()=="SK-0000000000000001").GetProperty("status").GetString()=="HOLD_ORDER_REFERENCE","order-linked design is held");
+    Check(candidates.Single(row=>row.GetProperty("designId").GetString()=="SK-0000000000000002").GetProperty("status").GetString()=="REVIEW_UNPAID_CANDIDATE","unlinked design requires review");
+    Check(handler.Requests==4,"retention scans only required metadata tables");
+    Check(!root.GetRawText().Contains("access_key_hash")&&!root.GetRawText().Contains("design_json"),"no private content in retention report");
+}
+sealed class RetentionFixtureHandler : HttpMessageHandler
+{
+    public int Requests {get;private set;}
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        Requests++;
+        if(request.Method!=HttpMethod.Get)throw new InvalidOperationException("Unexpected write");
+        var path=request.RequestUri!.AbsolutePath;
+        object rows=path.EndsWith("/customer_designs")
+            ? new[]{new{design_id="SK-0000000000000001",created_at=DateTimeOffset.UtcNow.AddDays(-100)},new{design_id="SK-0000000000000002",created_at=DateTimeOffset.UtcNow.AddDays(-101)}}
+            : path.EndsWith("/etsy_order_items") ? new[]{new{design_id="SK-0000000000000001"}} : Array.Empty<object>();
+        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK){
+            Content=new StringContent(JsonSerializer.Serialize(rows),System.Text.Encoding.UTF8,"application/json")
+        });
+    }
+}

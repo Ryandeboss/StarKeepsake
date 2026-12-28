@@ -29,3 +29,6 @@ Run 52365740310: frontend, API, astronomy and offline prototype all passed; Chro
 
 ## Security workstream — Dec 28
 Customer closeout run 52374256218: all five ordinary CI jobs passed. Separate security audit starts from this verified baseline; see docs/security-privacy-audit.md. Added detailed npm reports and targeted private-upstream redirect/timeout and response-header hardening. No package updates guessed from aggregate counts; actual audit evidence and separate runtime review required.
+
+## Dec 28 — security/privacy and customer policy batch
+Prior security candidate passed with 0 npm advisories. Exact tested dependency files imported; live Supabase RLS and private bucket verified read-only. Added API origin/redirect and JSON body hardening, approved support and policy information, local draft expiry improvement and owner-only server retention dry-run. Server cleanup cannot safely run until Etsy and private storage reconciliation, delivery/dispute timestamps, holds and backup deletion are verified. See docs/security-privacy-audit.md and docs/retention-operations.md.

@@ -210,3 +210,16 @@ test('studio response headers prevent framing and suppress referrer information'
   assert.equal(headers['x-content-type-options'],'nosniff')
   assert.equal(headers['referrer-policy'],'no-referrer')
 })
+
+test('private JSON control payloads have a real byte limit and fail safely',async()=>{
+ const {readBoundedJson}=await import('../server/archiveAccess.js')
+ const request=(body,headers={})=>new Request('https://example.invalid',{method:'POST',body,headers})
+ assert.deepEqual(await readBoundedJson(request('{"checked":true}'),128),{checked:true})
+ await assert.rejects(()=>readBoundedJson(request(JSON.stringify({v:'x'.repeat(500)})),128),e=>e.status===413)
+ await assert.rejects(()=>readBoundedJson(request('{"x":1}',{'content-length':'10000'}),128),e=>e.status===413)
+ await assert.rejects(()=>readBoundedJson(request('not JSON'),128),e=>e.status===400)
+ const freeze=(await import('../api/production/freeze.js')).default
+ const res=await freeze.fetch(request(JSON.stringify({v:'x'.repeat(70*1024)})))
+ assert.equal(res.status,413)
+ assert.equal(res.headers.get('Cache-Control'),'private, no-store')
+})
