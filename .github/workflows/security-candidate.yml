@@ -1,0 +1,86 @@
+name: Security dependency candidate
+on:
+  push:
+    branches: [security/dependency-remediation]
+    paths: ['.github/workflows/security-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve compatible candidate lockfile
+        run: |
+          mkdir -p candidate-results
+          npm install --package-lock-only --ignore-scripts --save-exact @vercel/blob@3.0.1
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.3.7
+          # Let npm resolve additional compatible security fixes, never --force.
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --json > candidate-results/audit-fix.json
+          result=$?
+          set -e
+          printf '%s\n' "$result" > candidate-results/audit-fix.exit
+      - name: Collect resolved lockfile and advisory evidence
+        if: always()
+        run: |
+          mkdir -p candidate-results
+          cp package.json package-lock.json candidate-results/
+          git diff -- package.json package-lock.json > candidate-results/dependency.diff
+          set +e
+          npm audit --package-lock-only --json --audit-level=high > candidate-results/npm-all.json
+          all=$?
+          npm audit --package-lock-only --omit=dev --json --audit-level=high > candidate-results/npm-production.json
+          prod=$?
+          set -e
+          printf '%s\n' "$all" > candidate-results/npm-all.exit
+          printf '%s\n' "$prod" > candidate-results/npm-production.exit
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          let failed=false;
+          for(const scope of ['all','production']){
+            const report=JSON.parse(fs.readFileSync('candidate-results/npm-'+scope+'.json','utf8'));
+            if(report.error||!report.metadata?.vulnerabilities||!report.vulnerabilities){console.error(scope+': invalid audit report');failed=true;continue;}
+            console.log(scope+' '+JSON.stringify(report.metadata.vulnerabilities));
+            for(const [name,v] of Object.entries(report.vulnerabilities))console.log(JSON.stringify({scope,name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}));
+            if(report.metadata.vulnerabilities.high||report.metadata.vulnerabilities.critical)failed=true;
+            if(Number(fs.readFileSync('candidate-results/npm-'+scope+'.exit','utf8'))!==0)failed=true;
+          }
+          fs.writeFileSync('candidate-results/gate.txt',failed?'FAIL':'PASS');
+          JS
+      - name: Install and test candidate
+        run: |
+          npm ci
+          npm run lint
+          npm run test:production-storage
+          npm run test:etsy-checkout
+          npm run test:saved-design
+          npm run test:orders
+          npm run test:star-parity
+          npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/customer-review-browser.py
+      - run: python tests/product-viewer-browser.py
+      - name: Require advisory gate
+        run: test "$(cat candidate-results/gate.txt)" = PASS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-candidate-lockfile-and-evidence
+          path: |
+            apps/web/candidate-results/
+            apps/web/visual-test-results/*.png
+          retention-days: 14
+          if-no-files-found: error
