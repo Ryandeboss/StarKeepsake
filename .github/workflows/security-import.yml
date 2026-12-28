@@ -1,0 +1,32 @@
+name: Import approved dependency lockfile
+on:
+  push:
+    branches: [security/dependency-remediation]
+    paths: ['.github/workflows/security-import.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: security-candidate-lockfile-and-evidence
+          run-id: 52386028253
+          github-token: ${{ github.token }}
+          path: approved-candidate
+      - name: Verify exact previously tested files and import to isolated branch
+        run: |
+          cd approved-candidate/candidate-results
+          printf '%s\n' 'ff03e0ed7cd9764081ca5d0af0104fb90739a4b52ccc4c5c8a5528105331b4d4  package.json' 'c2e47cd7479853e910f6dca5d1e44eda1f1f088a253db9a95b863fe13336d0af  package-lock.json' | sha256sum -c -
+          test "$(cat gate.txt)" = PASS
+          cd ../..
+          cp approved-candidate/candidate-results/package{,-lock}.json apps/web/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/web/package.json apps/web/package-lock.json
+          git commit -m 'security: import exact approved tested dependency lockfile'
+          git push origin HEAD:refs/heads/security/dependency-remediation
