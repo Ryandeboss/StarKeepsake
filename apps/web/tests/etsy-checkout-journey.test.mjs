@@ -109,7 +109,7 @@ test('buyer handoff uses Design ID only; PNG and uploads are not required',()=>{
   assert.match(checkout,/Copy my Design ID/)
   assert.match(checkout,/Continue to Etsy/)
   assert.match(checkout,/StarKeepsake Design ID/)
-  assert.match(checkout,/no file upload needed/)
+  assert.match(checkout,/no photo upload on Etsy/)
   assert.match(checkout,/You don't need to upload/)
   assert.doesNotMatch(checkout,/Download design card|PNG|upload this/)
   assert.match(maker,/photo-quality-report\.json/)

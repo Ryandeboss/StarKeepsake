@@ -27,6 +27,8 @@ export function CustomFrameControls({value,standardFinish,standardLabel,recommen
   <details className="at-preview-collection">
     <summary>Explore all {SUPPLIER_PROFILES.length} styles <small>24 additional preview styles</small></summary>
     <small>Additional styles, custom dimensions and mats are for preview only.</small>
+    <button type="button" className="at-outline at-frame-preview-jump" onClick={()=>document.querySelector('.at-product-feature')?.scrollIntoView({block:'start',behavior:'auto'})}>View selected frame ↗</button>
+    <div className="at-preview-style-list" role="region" aria-label="Additional frame styles" tabIndex={0}>
     <fieldset disabled={busy}>
       <legend>Deep &amp; ultra-deep frames</legend>
       <div className="at-custom-profiles at-catalog-grid">{SUPPLIER_PROFILES.filter(p=>p.depthIn>=1.5&&p.id!=='walnut'&&p.id!=='ebony').map(p=>profileButton(p.id))}</div>
@@ -35,6 +37,7 @@ export function CustomFrameControls({value,standardFinish,standardLabel,recommen
       <legend>Standard &amp; medium depth</legend>
       <div className="at-custom-profiles at-catalog-grid">{SUPPLIER_PROFILES.filter(p=>p.depthIn<1.5).map(p=>profileButton(p.id))}</div>
     </fieldset>
+    </div>
   </details>
   {standardFinish==='oak'&&!value&&<small>Restored legacy oak design. Choose an orderable profile to purchase.</small>}
   {!value&&standardFinish!=='oak'&&<a href={supplierProfile(standardFinish).url} target="_blank" rel="noopener noreferrer">Selected supplier profile ↗</a>}

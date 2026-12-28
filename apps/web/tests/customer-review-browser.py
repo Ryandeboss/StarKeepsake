@@ -57,12 +57,19 @@ try:
         expect(page.locator(".at-owner-simulate")).to_have_count(0)
         expect(page.locator(".at-maker-backup")).to_have_count(0)
         expect(page.locator(".at-preview-collection")).not_to_have_attribute("open","")
-        page.locator(".at-customer-order").screenshot(path=str(OUT/"day3-02-review.png"),animations="disabled")
+        review.evaluate("(el)=>el.scrollIntoView({block:'start',behavior:'instant'})")
+        assert review.bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
+        page.screenshot(path=str(OUT/"day3-02-review.png"),animations="disabled")
+        page.screenshot(path=str(OUT/"day3-02-full-desktop.png"),full_page=True,animations="disabled")
         page.locator(".at-preview-collection summary").click()
         expect(page.locator(".at-catalog-grid button")).to_have_count(26)
         page.locator(".at-custom-profiles button").filter(has_text="Silver").first.click()
         expect(review.get_by_text("Custom design preview",exact=True)).to_be_visible()
         expect(review.get_by_role("button",name="Prepare Etsy order",exact=False)).to_have_count(0)
+        expect(page.locator(".at-preview-style-list")).to_be_visible()
+        assert page.locator(".at-preview-style-list").evaluate("(el)=>el.scrollHeight>el.clientHeight")
+        page.get_by_role("button",name="View selected frame").click()
+        assert page.locator(".at-product-feature").bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
         page.screenshot(path=str(OUT/"day3-03-custom-preview.png"),animations="disabled")
         review.get_by_role("button",name="Return to orderable frame").click()
         expect(review.get_by_role("heading",name="Review your keepsake")).to_be_visible()
@@ -172,8 +179,12 @@ try:
         if page.locator(".at-preview-collection").get_attribute("open") is not None:
             page.locator(".at-preview-collection summary").click()
         page.set_viewport_size({"width":390,"height":844})
-        review.scroll_into_view_if_needed()
+        review.evaluate("(el)=>el.scrollIntoView({block:'start',behavior:'instant'})")
+        assert review.bounding_box()["y"]>=page.locator(".at-header").bounding_box()["height"]-1
         page.screenshot(path=str(OUT/"day3-04-mobile-review.png"),animations="disabled")
+        review.get_by_role("button",name="Prepare Etsy order",exact=False).evaluate("(el)=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        page.screenshot(path=str(OUT/"day3-04-mobile-order-actions.png"),animations="disabled")
+        page.screenshot(path=str(OUT/"day3-04-full-mobile.png"),full_page=True,animations="disabled")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),"Mobile horizontal overflow"
         assert not errors, errors
         page.wait_for_timeout(500)
