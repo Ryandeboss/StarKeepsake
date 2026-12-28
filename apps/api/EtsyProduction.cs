@@ -273,7 +273,7 @@ public static class EtsyProductionEndpoints
             NoStore(context);
             if(!Authorized(context,opts))return Results.Unauthorized();
             if(!opts.IsConfigured || !designOptions.IsConfigured)return Results.StatusCode(503);
-            if(type!="original" && type!="foreground")return Results.NotFound();
+            if(type!="original" && type!="foreground" && type!="relit")return Results.NotFound();
             try
             {
                 var shop=await etsy.AuthorizedShopAsync(context.RequestAborted);
@@ -281,10 +281,11 @@ public static class EtsyProductionEndpoints
                     shop.ShopId,receiptId,transactionId,context.RequestAborted);
                 if(id is null)return Results.NotFound();
                 var saved=await designs.FindAsync(id,context.RequestAborted);
-                if(saved is null || (type=="foreground" && saved.ForegroundMime is null))
+                if(saved is null || (type=="foreground" && saved.ForegroundMime is null) ||
+                    (type=="relit" && !DesignSecurity.ValidRelitSelection(saved.PreferencesJson,true)))
                     return Results.NotFound();
                 var data=await designs.DownloadAssetAsync(id,type,context.RequestAborted);
-                var mime=type=="foreground"?saved.ForegroundMime!:saved.OriginalMime;
+                var mime=type=="relit"?"image/png":type=="foreground"?saved.ForegroundMime!:saved.OriginalMime;
                 if(!DesignSecurity.IsImage(data,mime))return Results.NotFound();
                 return Results.File(data,mime);
             }

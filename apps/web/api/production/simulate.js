@@ -4,6 +4,7 @@ import {DESIGN_RE,KEY_RE,STEP_IDS,PrivateAccessError,
   authorizeOwner,authorizeDesign,authorizedDesignAsset,
   frozenPath,responseJson,errorResponse,privateHeaders}
   from '../../server/archiveAccess.js';
+import {verifiedArchiveBytes,archiveStream} from '../../server/makerArchiveValidation.js';
 
 /** Owner-only simulation records: no Etsy receipt, charge or fulfillment actions. */
 const PREFIX='production/simulations/orders/';
@@ -246,7 +247,9 @@ async function handler(request){
       const archived=await get(path,{access:'private',useCache:false});
       if(!archived||archived.statusCode!==200||!archived.stream)
         return responseJson({error:'Private maker archive unavailable.'},503);
-      return new Response(archived.stream,{status:200,headers:{
+      const saved=await authorizeDesign(id,record.accessKey);
+      const bytes=await verifiedArchiveBytes(archived.stream,blob.size,saved,type=>authorizedDesignAsset(id,record.accessKey,type));
+      return new Response(archiveStream(bytes),{status:200,headers:{
         ...privateHeaders,'Content-Type':'application/zip',
         'Content-Disposition':'attachment; filename="'+id+'-maker-packet.zip"',
       }});

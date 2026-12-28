@@ -50,7 +50,7 @@ export async function authorizeOwner(req){
   return true;
 }
 export async function authorizedDesignAsset(id,key,type){
-  if(!['original','foreground'].includes(type))
+  if(!['original','foreground','relit'].includes(type))
     throw new PrivateAccessError('Unknown private asset.',400);
   if(!DESIGN_RE.test(id)||!KEY_RE.test(key))
     throw new PrivateAccessError('Private design reference invalid.',401);
@@ -131,4 +131,14 @@ export async function readBoundedJson(request,limit=64*1024){
   for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}
   catch{throw new PrivateAccessError('Invalid JSON request.',400)}
+}
+
+/** Owner key and the previously verified Etsy item scope every source read. */
+export async function authorizedPaidJobAsset(req,receipt,transaction,type){
+  if(!NUMBER_RE.test(receipt)||!NUMBER_RE.test(transaction)||!['original','foreground','relit'].includes(type))
+    throw new PrivateAccessError('Invalid private paid-job asset reference.',400);
+  const key=req.headers.get('x-starkeepsake-admin-key')||'';
+  if(key.length<32||key.length>256)throw new PrivateAccessError('Owner key required.',401);
+  return fetch(backend()+'/api/admin/production/jobs/'+receipt+'/'+transaction+'/assets/'+type,{
+    cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15_000),headers:{'X-Starkeepsake-Admin-Key':key}});
 }

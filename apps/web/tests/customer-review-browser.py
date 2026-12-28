@@ -201,6 +201,7 @@ try:
             (folder/"snapshot.json").write_text(json.dumps({"designId":receipt["designId"],"design":saved["design"],"preferences":saved["preferences"]}))
             (folder/"photo.bin").write_bytes(saved["photo"])
             subprocess.run(["python",str(ROOT/"tests/verify-maker-archive.py"),str(folder/"maker.zip"),str(folder/"snapshot.json"),str(folder/"photo.bin")],check=True)
+            subprocess.run(["node","--experimental-strip-types",str(ROOT/"tests/verify-maker-archive-server.mjs"),str(folder/"maker.zip"),str(folder/"snapshot.json"),str(folder/"photo.bin")],check=True)
         manifest,plan=exported["manifest"],exported["plan"]
         assert exported["bytes"]>0 and len(exported["variants"])==3
         assert manifest["reference"]==plan["designId"]==receipt["designId"]

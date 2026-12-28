@@ -223,3 +223,18 @@ test('private JSON control payloads have a real byte limit and fail safely',asyn
  assert.equal(res.status,413)
  assert.equal(res.headers.get('Cache-Control'),'private, no-store')
 })
+
+test('private download paths validate authoritative archive bytes before release',()=>{
+  for(const name of ['archive','simulate']){
+    const source=read('../api/production/'+name+'.js')
+    assert.match(source,/await verifiedArchiveBytes/)
+    assert.match(source,/new Response\(archiveStream\(bytes\)/)
+  }
+})
+test('stream byte bounds reject truncated and oversized content',async()=>{
+  const {boundedBytes}=await import('../server/makerArchiveValidation.js')
+  const stream=bytes=>new Blob([bytes]).stream()
+  assert.deepEqual(await boundedBytes(stream('abc'),3,3),new Uint8Array([97,98,99]))
+  await assert.rejects(()=>boundedBytes(stream('abc'),2),e=>e.status===409)
+  await assert.rejects(()=>boundedBytes(stream('abc'),4,4),e=>e.status===409)
+})
