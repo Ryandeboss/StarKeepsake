@@ -73,7 +73,7 @@ try:
         help_dialog=page.get_by_role("dialog",name="A little guidance.")
         expect(help_dialog).to_be_visible()
         help_dialog.get_by_text("Will all the stars light up?",exact=True).click()
-        expect(help_dialog.get_by_text("Up to 24 selected stars",exact=False)).to_be_visible()
+        expect(help_dialog.locator(".sk-help-questions:not(.sk-help-policies)").get_by_text("Up to 24 selected stars",exact=False)).to_be_visible()
         expect(help_dialog.get_by_role("link",name="ryanclark173@gmail.com")).to_have_attribute("href","mailto:ryanclark173@gmail.com")
         help_dialog.get_by_text("Shop policies",exact=True).click()
         expect(help_dialog.get_by_text("Request cancellation through Etsy Messages within 24 hours",exact=False)).to_be_visible()
