@@ -43,6 +43,7 @@ import {buildManufacturingJobPlan} from '../manufacturingJobPlan'
 import type { OrderPreferences } from '../customerOrder'
 import { designSnapshotSignature, parseDesignLink, privateDesignLink, reopenCustomerDesign, saveCustomerDesign } from '../savedDesign'
 import type { SavedDesignReceipt } from '../savedDesign'
+import {EtsyDesignConfirmation} from '../components/EtsyDesignConfirmation'
 import { PREVIEW_FRAME_QUOTES, frameQuoteFor, loadFramePrices } from '../storefrontPricing'
 import { etsyListingForFinish, canContinueToEtsy } from '../etsyCheckout'
 import type { FrameQuote } from '../storefrontPricing'
@@ -1952,6 +1953,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                     </a>
                   </div>}
               </div>}
+              {savedCurrent&&savedDesign&&<EtsyDesignConfirmation key={savedDesign.receipt.designId} receipt={savedDesign.receipt}/>}
               {savedCurrent&&savedDesign&&<details className="at-saved-design at-saved-design-private" open>
                 <summary>Keep editing later · private reopening link</summary>
                 <strong>Saved design: {savedDesign.receipt.designId}</strong>

@@ -1,0 +1,32 @@
+name: Etsy correction database rehearsal
+on:
+  push:
+    branches: [etsy/design-correction]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+          POSTGRES_DB: correction_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: synthetic-test-only
+      PGDATABASE: correction_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rehearse additive migration and correction lifecycle
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/etsy-correction/fixture.sql
+          psql -v ON_ERROR_STOP=1 -f infra/supabase/etsy-design-correction-candidate.sql
+          psql -v ON_ERROR_STOP=1 -f tests/etsy-correction/verify.sql

@@ -141,3 +141,12 @@ Check(EtsyProductionParser.Personalization(Parse("""{"variations":[{"property_id
 var listingTransactions=Parse("""{"results":[{"transaction_id":1,"listing_id":4615287450,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]},{"transaction_id":2,"listing_id":99,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]},{"transaction_id":3,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]}]}""");
 var filtered=JsonSerializer.SerializeToElement(EtsyProductionParser.ParseTransactions(listingTransactions,new long[]{4615287450}));
 Check(filtered[0].GetProperty("reference_state").GetString()=="candidate"&&filtered[1].GetProperty("reference_state").GetString()=="invalid"&&filtered[2].GetProperty("reference_state").GetString()=="invalid","Only configured listing can create candidate match");
+
+var proofTime=DateTimeOffset.UtcNow;
+var proofSecret=new string('p',48);
+var correctionProof=EtsyDesignCorrection.Create(proofSecret,design,101,proofTime);
+Check(EtsyDesignCorrection.Verify(proofSecret,design,101,correctionProof,proofTime),"Correction proof validates exact design and receipt");
+Check(!EtsyDesignCorrection.Verify(proofSecret,design,102,correctionProof,proofTime),"Proof cannot transfer to another receipt");
+Check(!EtsyDesignCorrection.Verify(proofSecret,"SK-2222222222222222",101,correctionProof,proofTime),"Proof cannot transfer to another design");
+Check(!EtsyDesignCorrection.Verify(proofSecret,design,101,correctionProof,proofTime.AddHours(25)),"Expired correction proof rejected");
+Check(!EtsyDesignCorrection.Verify(proofSecret,design,101,correctionProof[..^1]+(correctionProof[^1]=='A'?'B':'A'),proofTime),"Altered proof rejected");

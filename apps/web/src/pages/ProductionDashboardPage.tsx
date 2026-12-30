@@ -15,6 +15,7 @@ import {buildManufacturingJobPlan} from '../manufacturingJobPlan'
 import { SampleProductionOrder } from './SampleProductionOrder'
 import { OwnerRelightLab } from './OwnerRelightLab'
 import {designReviewReason,designRecoveryMessage,needsOrderAttention,SHARED_ETSY_LISTING_ID} from '../etsyOrderReview'
+import {EtsyOrderCorrection} from '../components/EtsyOrderCorrection'
 
 type Receipt = {
   shop_id: number
@@ -571,6 +572,11 @@ export function ProductionDashboardPage() {
                     <textarea readOnly aria-label="Suggested Etsy message" value={designRecoveryMessage(selectedRow.receipt.receipt_id)} rows={6}/>
                     <p>Copy this message and send it manually through Etsy Messages. Confirm the design belongs to the buyer; never substitute a guessed ID. A corrected ID needs an authorized re-match before production.</p>
                   </details>}
+                {receiptStatus(selectedRow.receipt)==='Paid'&&selectedRow.items.length===1&&selectedRow.items[0].quantity===1&&
+                  selectedRow.items[0].listing_id===SHARED_ETSY_LISTING_ID&&selectedRow.jobs.length===0&&
+                  ['missing','invalid','ambiguous','design_not_found'].includes(selectedRow.items[0].match_state)&&
+                  <EtsyOrderCorrection key={selectedRow.receipt.receipt_id} adminKey={key} receiptId={selectedRow.receipt.receipt_id}
+                    transactionId={selectedRow.items[0].transaction_id} onCorrected={()=>void refresh(false)}/>}
                 <a className="studio-light-button" href="https://www.etsy.com/your/orders/sold" target="_blank" rel="noopener noreferrer">Open Etsy orders ↗</a>
                 <button type="button" className="studio-light-button"
                   onClick={()=>setActiveTab('operations')}>Review Etsy receipt ↗</button>

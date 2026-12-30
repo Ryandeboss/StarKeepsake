@@ -132,6 +132,11 @@ public sealed class EtsyProductionRepository(
             p_webhook_id = webhookId, p_event_type = eventType
         }, ct);
 
+    public Task<JsonElement> CorrectDesignAsync(object receipt,object[] items,long transaction,string designId,CancellationToken ct)
+        => SendJsonAsync(HttpMethod.Post,"rest/v1/rpc/m2_correct_etsy_design",new {
+            p_receipt=receipt,p_items=items,p_transaction_id=transaction,p_design_id=designId
+        },ct);
+
     public async Task<string?> FindVerifiedPaidJobDesignAsync(
         long shopId,long receiptId,long transactionId,CancellationToken ct)
     {
@@ -192,6 +197,18 @@ public sealed class EtsyProductionService(
         await Gate.WaitAsync(ct);
         try { return await db.IngestAsync(minimalReceipt, minimalItems, webhookId, eventType, ct); }
         finally { Gate.Release(); }
+    }
+
+    public async Task<JsonElement> CorrectDesignAsync(long receiptId,long transactionId,string designId,CancellationToken ct)
+    {
+        var token=await etsy.AuthorizedShopAsync(ct);
+        await Gate.WaitAsync(ct);
+        try {
+            var (receipt,transactions)=await etsy.GetFullReceiptAsync(token,receiptId,ct);
+            return await db.CorrectDesignAsync(EtsyProductionParser.ParseReceipt(token.ShopId,receiptId,receipt),
+                EtsyProductionParser.ParseTransactions(transactions,options.ProductionListingIds??Array.Empty<long>()),
+                transactionId,designId,ct);
+        } finally { Gate.Release(); }
     }
 
     public async Task<object> SyncRecentAsync(int limit, CancellationToken ct)
@@ -292,6 +309,37 @@ public static class EtsyProductionEndpoints
             catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException
                 or JsonException or InvalidDataException or FormatException)
             {return Results.Problem("Owner design asset is unavailable.",statusCode:503);}
+        }).RequireRateLimiting("production-admin");
+
+        app.MapPost("/api/admin/production/jobs/{receiptId:long}/{transactionId:long}/correct-design", async (
+            long receiptId,long transactionId,HttpContext context,EtsyConnectionOptions opts,
+            DesignPersistenceOptions designOptions,EtsyProductionService service) =>
+        {
+            NoStore(context);
+            if(!Authorized(context,opts))return Results.Unauthorized();
+            if(!opts.IsConfigured||!designOptions.IsConfigured)return Results.StatusCode(503);
+            if(receiptId<1||transactionId<1)return Results.BadRequest();
+            // The owner UI forwards only a bounded JSON proof after verifying
+            // private archive existence through the Vercel recovery endpoint.
+            try {
+                if(context.Request.ContentLength is >4096)return Results.StatusCode(413);
+                using var buffer=new MemoryStream();
+                var chunk=new byte[1024];int n;
+                while((n=await context.Request.Body.ReadAsync(chunk.AsMemory(),context.RequestAborted))>0){
+                    if(buffer.Length+n>4096)return Results.StatusCode(413);
+                    buffer.Write(chunk,0,n);
+                }
+                var request=JsonSerializer.Deserialize<EtsyDesignCorrection.Request>(buffer.ToArray(),
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                if(request is null||!request.BuyerConfirmed||
+                    !EtsyDesignCorrection.Verify(opts.StateSigningKey,request.DesignId,receiptId,request.Proof,DateTimeOffset.UtcNow))
+                    return Results.BadRequest(new {message="Valid buyer confirmation code required."});
+                return Results.Ok(await service.CorrectDesignAsync(receiptId,transactionId,request.DesignId,context.RequestAborted));
+            } catch(JsonException){return Results.BadRequest();}
+            catch(HttpRequestException ex) when(ex.StatusCode==HttpStatusCode.BadRequest||ex.StatusCode==HttpStatusCode.Conflict)
+            {return Results.Conflict(new {message="Order correction held. Verify payment, quantity, original reference and absence of existing jobs."});}
+            catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or InvalidDataException or FormatException)
+            {return Results.Problem("Order correction unavailable; no unverified reassignment.",statusCode:503);}
         }).RequireRateLimiting("production-admin");
 
         app.MapPost("/api/admin/production/sync", async (

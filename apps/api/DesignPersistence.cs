@@ -507,6 +507,22 @@ public static class DesignPersistenceEndpoints
             { return Results.Problem("Design retrieval is temporarily unavailable.", statusCode: 503); }
         }).RequireRateLimiting("design-load");
 
+        app.MapPost("/api/designs/{designId}/etsy-confirmation/{receiptId:long}", async (
+            string designId,long receiptId,HttpContext context,DesignPersistenceOptions options,
+            EtsyConnectionOptions etsy,DesignRepository repository) =>
+        {
+            context.Response.Headers.CacheControl="private, no-store";
+            if(!options.IsConfigured||etsy.StateSigningKey.Length<32)return Results.StatusCode(503);
+            if(!DesignSecurity.ValidId(designId)||receiptId<1)return Results.NotFound();
+            try {
+                var saved=await repository.FindAsync(designId,context.RequestAborted);
+                if(saved is null||!DesignSecurity.MatchesKey(context.Request.Headers["X-Design-Access-Key"].ToString(),saved.KeyHash))
+                    return Results.NotFound();
+                return Results.Ok(new {confirmationCode=EtsyDesignCorrection.Create(etsy.StateSigningKey,designId,receiptId,DateTimeOffset.UtcNow)});
+            } catch(Exception ex) when(ex is HttpRequestException or JsonException or FormatException)
+            {return Results.Problem("Design confirmation unavailable.",statusCode:503);}
+        }).RequireRateLimiting("design-load");
+
         app.MapGet("/api/designs/{designId}/assets/{type}", async (
             string designId, string type, HttpContext context,
             DesignPersistenceOptions options, DesignRepository repository) =>
