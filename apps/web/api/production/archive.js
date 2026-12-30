@@ -1,6 +1,8 @@
 import {list,get} from '@vercel/blob';
-import {authorizePaidJob,frozenPath,errorResponse,responseJson,
+import {authorizePaidJob,authorizedPaidJobAsset,frozenPath,errorResponse,responseJson,
   privateHeaders} from '../../server/archiveAccess.js';
+
+import {verifiedArchiveBytes,archiveStream} from '../../server/makerArchiveValidation.js';
 
 async function handler(request){
   if(request.method!=='GET')return responseJson({error:'Method not allowed.'},405);
@@ -21,7 +23,8 @@ async function handler(request){
     const object=await get(pathname,{access:'private',useCache:false});
     if(!object||object.statusCode!==200||!object.stream)
       return responseJson({error:'Frozen maker ZIP could not be retrieved.'},503);
-    return new Response(object.stream,{status:200,headers:{
+    const bytes=await verifiedArchiveBytes(object.stream,found.size,saved,type=>authorizedPaidJobAsset(request,receipt,transaction,type));
+    return new Response(archiveStream(bytes),{status:200,headers:{
       ...privateHeaders,'Content-Type':'application/zip',
       'Content-Disposition':'attachment; filename="'+
         saved.designId+'-frozen-maker-packet.zip"'

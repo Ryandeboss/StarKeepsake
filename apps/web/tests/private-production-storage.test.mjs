@@ -223,3 +223,34 @@ test('private JSON control payloads have a real byte limit and fail safely',asyn
  assert.equal(res.status,413)
  assert.equal(res.headers.get('Cache-Control'),'private, no-store')
 })
+
+test('private download paths validate authoritative archive bytes before release',()=>{
+  for(const name of ['archive','simulate']){
+    const source=read('../api/production/'+name+'.js')
+    assert.match(source,/await verifiedArchiveBytes/)
+    assert.match(source,/new Response\(archiveStream\(bytes\)/)
+  }
+})
+test('stream byte bounds reject truncated and oversized content',async()=>{
+  const {boundedBytes}=await import('../server/makerArchiveValidation.js')
+  const stream=bytes=>new Blob([bytes]).stream()
+  assert.deepEqual(await boundedBytes(stream('abc'),3,3),new Uint8Array([97,98,99]))
+  await assert.rejects(()=>boundedBytes(stream('abc'),2),e=>e.status===409)
+  await assert.rejects(()=>boundedBytes(stream('abc'),4,4),e=>e.status===409)
+})
+
+test('checkout and correction require a private receipt matching the exact archive identity',async()=>{
+ const {validVerification,verificationPath}=await import('../server/frozenVerification.js')
+ const id='SK-0123456789ABCDEF',blob={pathname:'production/designs/'+id+'/frozen-v1.zip',size:123,uploadedAt:new Date('2026-12-30T00:00:00Z')}
+ const receipt={version:'maker-source-registration-v1',designId:id,path:blob.pathname,size:blob.size,uploadedAt:blob.uploadedAt.toISOString(),sha256:'a'.repeat(64)}
+ assert.equal(validVerification(receipt,id,blob),true)
+ for(const other of [{...blob,size:124},{...blob,uploadedAt:new Date('2026-12-31T00:00:00Z')},{...blob,pathname:'wrong.zip'}])
+   assert.equal(validVerification(receipt,id,other),false)
+ assert.equal(validVerification({...receipt,designId:'SK-FFFFFFFFFFFFFFFF'},id,blob),false)
+ assert.equal(validVerification({...receipt,sha256:'bad'},id,blob),false)
+ assert.notEqual(verificationPath(id),blob.pathname)
+ assert.match(read('../api/production/freeze.js'),/await verifiedArchiveBytes/)
+ assert.match(read('../api/production/freeze.js'),/await recordVerification/)
+ assert.match(read('../api/production/correct-design.js'),/await findVerification/)
+ assert.match(read('../src/frozenPacket.ts'),/status\.archived&&status\.verified!==true/)
+})

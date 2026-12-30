@@ -1,22 +1,30 @@
 import {handleUpload} from '@vercel/blob/client';
-import {list} from '@vercel/blob';
-import {authorizeDesign,frozenPath,DESIGN_RE,KEY_RE,
+import {get} from '@vercel/blob';
+import {findFrozenBlob,findVerification,recordVerification} from '../../server/frozenVerification.js';
+import {verifiedArchiveBytes} from '../../server/makerArchiveValidation.js';
+import {authorizeDesign,authorizedDesignAsset,frozenPath,DESIGN_RE,KEY_RE,
   PrivateAccessError,errorResponse,responseJson,readBoundedJson} from '../../server/archiveAccess.js';
 
-async function frozenBlob(id){
-  const path=frozenPath(id);
-  const result=await list({prefix:path,limit:5});
-  return result.blobs.find(blob=>blob.pathname===path)||null;
-}
+const frozenBlob=findFrozenBlob;
 async function handler(request){
   if(request.method==='GET'){
     try{
       const url=new URL(request.url);
       const id=url.searchParams.get('designId')||'';
-      await authorizeDesign(id,request.headers.get('x-design-access-key')||'');
+      const key=request.headers.get('x-design-access-key')||'';
+      const saved=await authorizeDesign(id,key);
       const found=await frozenBlob(id);
-      return responseJson({archived:!!found,bytes:found?.size??null,
-        frozenAt:found?.uploadedAt??null,storage:'vercel-private-blob'});
+      if(!found)return responseJson({archived:false,verified:false,bytes:null,frozenAt:null});
+      let verification=await findVerification(id,found);
+      if(!verification){
+        const object=await get(frozenPath(id),{access:'private',useCache:false});
+        if(!object||object.statusCode!==200||!object.stream)
+          throw new PrivateAccessError('Private manufacturing archive unavailable.',503);
+        const bytes=await verifiedArchiveBytes(object.stream,found.size,saved,type=>authorizedDesignAsset(id,key,type));
+        verification=await recordVerification(id,found,bytes);
+      }
+      return responseJson({archived:true,verified:!!verification,bytes:found.size,
+        frozenAt:found.uploadedAt,storage:'vercel-private-blob'});
     }catch(error){return errorResponse(error);}
   }
   if(request.method!=='POST')return responseJson({error:'Method not allowed.'},405);

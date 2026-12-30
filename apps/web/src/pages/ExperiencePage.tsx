@@ -1071,7 +1071,7 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
       if(currentOrder&&savedCurrent&&savedDesign)receipt=savedDesign.receipt
       else if(savedCurrent&&savedDesign){
         setSimulationStage('prepare')
-        const status=await withDeadline(getFrozenStatus(savedDesign.receipt),15_000,
+        const status=await withDeadline(getFrozenStatus(savedDesign.receipt),90_000,
           'Checking your existing frozen design timed out. Please retry.')
         if(status.archived)receipt=savedDesign.receipt
       }

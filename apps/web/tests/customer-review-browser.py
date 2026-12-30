@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import time
+import tempfile
 import urllib.request
 from playwright.sync_api import sync_playwright, expect
 
@@ -170,6 +171,8 @@ try:
           const url=URL.createObjectURL(photo);
           try{
             const result=await createCustomerPacket({design,prefs,photo,photoUrl:url,cutoutUrl:'',savedDesignId:id});
+            // Retain this synthetic artifact only inside the browser test session.
+            window.__syntheticMakerZip=result.zip;
             const bytes=new Uint8Array(await result.zip.arrayBuffer()),view=new DataView(bytes.buffer),decoder=new TextDecoder();
             const entries={};let offset=0;
             while(offset+30<=bytes.length&&view.getUint32(offset,true)===0x04034b50){
@@ -182,6 +185,23 @@ try:
             return {manifest:result.manifest,plan:JSON.parse(entries['manufacturing-job-plan.json']),csv:entries['physical-star-map.csv'],bytes:bytes.length,variants:Object.keys(result.printVariants)};
           }finally{URL.revokeObjectURL(url)}
         }""",{"design":saved["design"],"prefs":saved["preferences"],"id":receipt["designId"],"key":receipt["accessKey"]})
+        # Independent verification of the actual browser-generated ZIP bytes.
+        # No customer photo, private key, or ZIP is uploaded as a CI artifact.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            with fresh.expect_download() as dl:
+                fresh.evaluate("""()=>{
+                  const a=document.createElement('a');
+                  const url=URL.createObjectURL(window.__syntheticMakerZip);
+                  a.href=url;a.download='synthetic-maker.zip';document.body.appendChild(a);a.click();a.remove();
+                  setTimeout(()=>URL.revokeObjectURL(url),1000);
+                  delete window.__syntheticMakerZip;
+                }""")
+            dl.value.save_as(folder/"maker.zip")
+            (folder/"snapshot.json").write_text(json.dumps({"designId":receipt["designId"],"design":saved["design"],"preferences":saved["preferences"]}))
+            (folder/"photo.bin").write_bytes(saved["photo"])
+            subprocess.run(["python",str(ROOT/"tests/verify-maker-archive.py"),str(folder/"maker.zip"),str(folder/"snapshot.json"),str(folder/"photo.bin")],check=True)
+            subprocess.run(["node","--experimental-strip-types",str(ROOT/"tests/verify-maker-archive-server.mjs"),str(folder/"maker.zip"),str(folder/"snapshot.json"),str(folder/"photo.bin")],check=True)
         manifest,plan=exported["manifest"],exported["plan"]
         assert exported["bytes"]>0 and len(exported["variants"])==3
         assert manifest["reference"]==plan["designId"]==receipt["designId"]
@@ -203,7 +223,7 @@ try:
             if not archive_ready:
                 route.fulfill(status=503,json={"error":"Synthetic archive outage"})
             else:
-                route.fulfill(status=200,json={"archived":True,"frozenAt":"2026-12-19T00:00:00Z","bytes":exported["bytes"]})
+                route.fulfill(status=200,json={"archived":True,"verified":True,"frozenAt":"2026-12-19T00:00:00Z","bytes":exported["bytes"]})
         fresh.route("**/api/production/freeze?designId="+receipt["designId"],freeze_mock)
         reopened.get_by_role("button",name="Prepare Etsy order",exact=False).click()
         expect(reopened.get_by_text("Secure manufacturing archive is unavailable",exact=False)).to_be_visible(timeout=90000)

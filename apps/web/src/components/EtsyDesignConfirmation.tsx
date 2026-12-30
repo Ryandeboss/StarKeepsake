@@ -12,7 +12,7 @@ export function EtsyDesignConfirmation({receipt}:{receipt:SavedDesignReceipt}){
     try{
       if(!/^[1-9][0-9]{0,18}$/.test(order.trim()))throw Error('Enter your Etsy order number.')
       const status=await getFrozenStatus(receipt)
-      if(!status.archived)throw Error('Prepare your order on this page first to save the manufacturing files.')
+      if(!status.archived||!status.verified)throw Error('Prepare your order on this page first to save the manufacturing files.')
       const base=((import.meta.env.VITE_API_BASE_URL as string|undefined)??'').replace(/\/$/,'')
       const response=await fetch(base+'/api/designs/'+receipt.designId+'/etsy-confirmation/'+order.trim(),{
         method:'POST',cache:'no-store',headers:{'X-Design-Access-Key':receipt.accessKey},signal:AbortSignal.timeout(20000)})

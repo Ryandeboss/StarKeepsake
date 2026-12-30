@@ -4,9 +4,9 @@ import type {SavedDesignReceipt} from './savedDesign'
 import type {createCustomerPacket} from './customerOrder'
 
 type Packet=Awaited<ReturnType<typeof createCustomerPacket>>
-type FrozenStatus={archived:boolean;frozenAt:string|null;bytes:number|null}
+type FrozenStatus={archived:boolean;verified:boolean;frozenAt:string|null;bytes:number|null}
 
-/** Never make the Etsy link actionable before the original ZIP is privately stored. */
+/** Checkout requires private storage AND server-side source/registration verification. */
 export async function getFrozenStatus(receipt:SavedDesignReceipt):Promise<FrozenStatus>{
   const response=await fetch('/api/production/freeze?designId='+
     encodeURIComponent(receipt.designId),{
@@ -14,7 +14,9 @@ export async function getFrozenStatus(receipt:SavedDesignReceipt):Promise<Frozen
     })
   if(!response.ok)throw Error('Secure manufacturing archive is unavailable. '+
     'Etsy checkout is paused for this design (HTTP '+response.status+').')
-  return await response.json() as FrozenStatus
+  const status=await response.json() as FrozenStatus
+  if(status.archived&&status.verified!==true)throw Error('Manufacturing archive has not passed verification. Checkout is paused.')
+  return status
 }
 export async function freezeManufacturingPacket(
   receipt:SavedDesignReceipt,packet:Packet
