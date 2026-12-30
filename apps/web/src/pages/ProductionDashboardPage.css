@@ -281,3 +281,5 @@
 .production-page .studio-module-card{font-size:12px}
 .production-page .studio-dialog-close{font-size:25px}
 @media(max-width:610px){.production-page .studio-main-nav button{font-size:11px}}
+
+.production-page .studio-recovery-message{margin:12px 0;max-width:640px}.production-page .studio-recovery-message summary{cursor:pointer;font-weight:650;font-size:14px}.production-page .studio-recovery-message textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;margin:12px 0;font-family:inherit;font-size:14px;line-height:1.55;padding:12px;border:1px solid #c8cbd0;border-radius:8px;background:#fff;color:#17202a}.production-page .studio-order-not-ready .studio-light-button{margin:8px 8px 0 0;display:inline-flex;align-items:center;text-decoration:none}

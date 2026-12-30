@@ -1873,11 +1873,10 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                   <span className="at-etsy-handoff-number">02</span>
                   <div>
                     <strong>Open Etsy and complete your order</strong>
-                    <small>On Etsy, paste the code into the box labeled
-                      {' '}<b>“StarKeepsake Design ID”</b>, select the matching
-                      {' '}<b>{finish==='walnut'?'Two-tone walnut':'Matte black'}</b>
-                      {' '}frame finish · {frameLabel}, then check out. You don't need to upload
-                      your photo again.</small>
+                    <small>Paste your code into <b>“StarKeepsake Design ID”</b> on Etsy
+                      and check out. Your {finish==='walnut'?'Two-tone walnut':'Matte black'}
+                      {' '}frame and all design choices are already saved. You don't need to upload
+                      your photo or choose a frame again.</small>
                     {etsyCheckoutReady&&selectedEtsyListing
                       ?<a className="at-etsy-checkout" href={selectedEtsyListing.url}
                         target="_blank" rel="noopener noreferrer"
@@ -1895,7 +1894,8 @@ export function ExperiencePage({ownerMode=false}:{ownerMode?:boolean}={}) {
                 </div>
                 <small className="at-etsy-unpaid-note">This design is saved, not purchased.
                   We'll connect your Etsy order to it once payment is confirmed using
-                  the same Design ID.</small>
+                  the same Design ID. Enter it exactly as shown. If you enter the wrong code,
+                  contact us through Etsy Messages with your order number and the correct Design ID.</small>
                 {ownerMode&&<details className="at-maker-backup">
                   <summary>Optional · Keep a copy of your complete design files</summary>
                   <p>Your files are already saved securely for our workshop.

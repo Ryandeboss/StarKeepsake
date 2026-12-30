@@ -57,12 +57,8 @@ export function makeOrderManifest(ref:string,design:DesignSpec,prefs:OrderPrefer
       ...PRINT_VARIANTS.flatMap(v=>[v.artwork,v.guide,v.spec])]}
 }
 export function orderPersonalization(manifest:OrderManifest):string{
-  return ['Reference: '+manifest.reference,'Date: '+manifest.design.moment.date,
-    'Time: '+(manifest.design.moment.time??'Unknown'),
-    'Location: '+(manifest.design.moment.location?.displayName??'Unknown'),
-    'Style: '+manifest.preferences.layout,'Frame: '+manifest.preferences.finish,
-    'Inscription: '+(manifest.preferences.inscription||'None'),
-    'Please see uploaded order sheet and photo.'].join('\n')
+  // Etsy receives only the public reference, not private design details.
+  return manifest.reference
 }
 // The maker ZIP contains multiple full-resolution 300-DPI PNGs. A per-bit
 // CRC32 loop does eight branch/shift iterations *per image byte* and can keep

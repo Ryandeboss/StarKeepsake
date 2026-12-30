@@ -134,3 +134,10 @@ Check(PaidJobFilePolicy.MatchedDesign(paidAssetReceipt,Parse(
     """{"quantity":1,"match_state":"matched","design_id":"SK-AAAAAAAAAAAAAAAA"}"""),
     paidAssetJob) is null,"Mismatched Design ID is denied");
 Console.WriteLine("All M2 Etsy production contract tests passed.");
+
+Check(EtsyProductionParser.Personalization(Parse("""{"variations":[{"property_id":54,"formatted_name":"StarKeepsake Design ID","formatted_value":"SK-0123456789ABCDEF"}]}""")).DesignId==design,"Named Design ID only checkout needs no frame variation");
+Check(EtsyProductionParser.Personalization(Parse("""{"variations":[{"property_id":54,"formatted_name":"StarKeepsake Design ID","formatted_value":"bad"},{"property_id":54,"formatted_name":"Other","formatted_value":"SK-0123456789ABCDEF"}]}""")).State=="invalid","Invalid named field cannot be replaced by unrelated personalization");
+Check(EtsyProductionParser.Personalization(Parse("""{"variations":[{"property_id":54,"formatted_name":"StarKeepsake Design ID","formatted_value":"SK-0123456789ABCDEF"},{"property_id":54,"formatted_name":"StarKeepsake Design ID","formatted_value":"SK-0123456789ABCDEF"}]}""")).State=="ambiguous","Repeated named field requires review");
+var listingTransactions=Parse("""{"results":[{"transaction_id":1,"listing_id":4615287450,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]},{"transaction_id":2,"listing_id":99,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]},{"transaction_id":3,"quantity":1,"variations":[{"property_id":54,"formatted_value":"SK-0123456789ABCDEF"}]}]}""");
+var filtered=JsonSerializer.SerializeToElement(EtsyProductionParser.ParseTransactions(listingTransactions,new long[]{4615287450}));
+Check(filtered[0].GetProperty("reference_state").GetString()=="candidate"&&filtered[1].GetProperty("reference_state").GetString()=="invalid"&&filtered[2].GetProperty("reference_state").GetString()=="invalid","Only configured listing can create candidate match");

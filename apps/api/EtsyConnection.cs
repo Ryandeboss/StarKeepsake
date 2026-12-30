@@ -24,6 +24,8 @@ public sealed class EtsyConnectionOptions
     public string TokenBlobName { get; set; } = "integrations/etsy/connection.json";
     // Optional: leave webhook endpoint disabled until Etsy signing secret is configured.
     public string WebhookSigningSecret { get; set; } = "";
+    // Verified configured public listing. Additional price tiers require mapping.
+    public long[] ProductionListingIds { get; set; } = [4615287450L];
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(Keystring) &&

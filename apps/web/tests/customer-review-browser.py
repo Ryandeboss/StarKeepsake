@@ -212,6 +212,8 @@ try:
         reopened.get_by_role("button",name="Prepare Etsy order",exact=False).click()
         etsy=reopened.get_by_role("link",name="Continue to Etsy",exact=False)
         expect(etsy).to_have_attribute("href","https://www.etsy.com/listing/1234567890/synthetic-browser-test",timeout=90000)
+        expect(reopened.get_by_text("Your Matte black frame and all design choices are already saved.",exact=False)).to_be_visible()
+        expect(reopened.get_by_text("If you enter the wrong code",exact=False)).to_be_visible()
         expect(reopened.get_by_text("Your design is saved, but not purchased.",exact=False)).to_be_visible()
         expect(reopened.locator(".at-order-reference")).to_have_text(receipt["designId"])
         fresh.screenshot(path=str(OUT/"day3-06-synthetic-etsy-ready.png"),animations="disabled")

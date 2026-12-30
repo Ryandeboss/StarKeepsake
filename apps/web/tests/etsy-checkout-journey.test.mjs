@@ -38,9 +38,11 @@ test('selected finish routes to the correct Etsy listing',()=>{
   assert.equal(walnut?.requiresFinishSelection,false)
   assert.equal(etsyListingForFinish('oak',both),null)
 })
-test('shared Etsy listing requires buyer reselecting the matching variation',()=>{
+test('shared Design-ID-only listing requires no buyer frame reselection and overrides obsolete finish links',()=>{
   const q=etsyListingForFinish('ebony',{shared:'https://www.etsy.com/listing/12345'})
-  assert.ok(q?.requiresFinishSelection)
+  assert.equal(q?.requiresFinishSelection,false)
+  assert.equal(etsyListingForFinish('walnut',{...both,shared:'https://www.etsy.com/listing/12345'})?.url,'https://www.etsy.com/listing/12345')
+  assert.equal(etsyListingForFinish('ebony',{...both,shared:'https://www.etsy.com/listing/12345'})?.url,'https://www.etsy.com/listing/12345')
   assert.equal(q?.finish,'ebony')
   assert.equal(etsyListingForFinish('walnut',{}),null)
   assert.equal(etsyListingForFinish('walnut',{shared:'https://www.etsy.com/shop/whatever'}),null)
@@ -95,7 +97,10 @@ test('customer builder and owner dashboard keep the linked journey',()=>{
   assert.ok(!source.includes('verifiedEtsyLink'))
   assert.match(owner,/materialsForProductionJob/)
   assert.match(owner,/View combined Amazon shopping checklist/)
-  assert.match(owner,/Match the saved frame finish to the variation/)
+  assert.match(owner,/Use the frame finish stored in the saved Design ID/)
+  assert.match(owner,/Needs attention/)
+  assert.match(owner,/designRecoveryMessage/)
+  assert.doesNotMatch(source,/select the matching\s/)
 })
 
 test('buyer handoff uses Design ID only; PNG and uploads are not required',()=>{
@@ -236,4 +241,19 @@ test('supplier collection includes every current public shadowbox style and isol
  }
  assert.equal(SUPPLIER_PROFILES.find(p=>p.id==='charcoal-satin').depthConflict,true)
  assert.equal(SUPPLIER_PROFILES.find(p=>p.id==='silver').previewMaterial.rgb.length,3)
+})
+
+test('owner recovery messages and review reasons remain manual and do not guess IDs',async()=>{
+  const {designReviewReason,designRecoveryMessage,needsOrderAttention,SHARED_ETSY_LISTING_ID}=await import('../src/etsyOrderReview.ts')
+  assert.equal(SHARED_ETSY_LISTING_ID,4615287450)
+  assert.equal(designReviewReason('design_not_found',1,SHARED_ETSY_LISTING_ID),'Design ID not found or expired')
+  assert.match(designReviewReason('matched',2,SHARED_ETSY_LISTING_ID),/Quantity needs review/)
+  assert.match(designReviewReason('matched',1,99),/Different or unverified/)
+  assert.ok(needsOrderAttention('Review design'))
+  assert.ok(!needsOrderAttention('Ready for review'))
+  const message=designRecoveryMessage(123)
+  assert.match(message,/#123/)
+  assert.match(message,/19-character/)
+  assert.match(message,/Etsy Messages/)
+  assert.doesNotMatch(message,/SK-[0-9A-F]{16}/)
 })

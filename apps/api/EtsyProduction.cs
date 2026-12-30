@@ -176,7 +176,7 @@ public sealed class EtsyProductionRepository(
 }
 
 public sealed class EtsyProductionService(
-    EtsyProductionClient etsy, EtsyProductionRepository db)
+    EtsyProductionClient etsy, EtsyProductionRepository db,EtsyConnectionOptions options)
 {
     // Prevent overlapping admin syncs on the same container replica.
     // The SQL UPSERTs and atomic RPC also safely handle multiple replicas.
@@ -188,7 +188,7 @@ public sealed class EtsyProductionService(
     {
         var (receipt, transactions) = await etsy.GetFullReceiptAsync(token, receiptId, ct);
         var minimalReceipt = EtsyProductionParser.ParseReceipt(token.ShopId, receiptId, receipt);
-        var minimalItems = EtsyProductionParser.ParseTransactions(transactions);
+        var minimalItems = EtsyProductionParser.ParseTransactions(transactions,options.ProductionListingIds ?? Array.Empty<long>());
         await Gate.WaitAsync(ct);
         try { return await db.IngestAsync(minimalReceipt, minimalItems, webhookId, eventType, ct); }
         finally { Gate.Release(); }

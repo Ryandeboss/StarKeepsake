@@ -63,10 +63,13 @@ public static class EtsyProductionParser
             Long(v, "property_id") == 54).ToArray();
         if (personalized.Length == 0) return ("missing", null);
 
-        // Etsy's 2026 Custom options can contain separate upload, inscription,
-        // and Design ID fields, all identified by property_id 54. Find exactly
-        // one *standalone* SK-ID value; unrelated photo URLs must not invalidate
-        // that ID. Never infer an ID from arbitrary text or a photo URL.
+        // Prefer the named required field; do not substitute a code elsewhere.
+        var named = personalized.Where(v =>
+            string.Equals(String(v,"formatted_name")?.Trim(),"StarKeepsake Design ID",
+                StringComparison.OrdinalIgnoreCase)).ToArray();
+        if(named.Length>1)return ("ambiguous",null);
+        if(named.Length==1)personalized=named;
+        // Legacy responses may omit the label; accept one standalone ID only.
         var candidates = new List<string>();
         foreach (var value in personalized)
         {
@@ -136,7 +139,7 @@ public static class EtsyProductionParser
         };
     }
 
-    public static object[] ParseTransactions(JsonElement transactions)
+    public static object[] ParseTransactions(JsonElement transactions, IReadOnlyCollection<long>? allowedListingIds = null)
     {
         var records = transactions.ValueKind == JsonValueKind.Array ? transactions :
             Field(transactions, "results") ?? default;
@@ -155,6 +158,10 @@ public static class EtsyProductionParser
                 throw new InvalidDataException("Invalid or repeated Etsy transaction.");
 
             var (state, designId) = Personalization(transaction);
+            var listingId=Long(transaction,"listing_id");
+            // Existing DB ingest accepts invalid references and holds prior jobs.
+            if(allowedListingIds is not null && (!listingId.HasValue||!allowedListingIds.Contains(listingId.Value)))
+            { state="invalid";designId=null; }
             var title = String(transaction, "title") ?? "Untitled";
             output.Add(new
             {

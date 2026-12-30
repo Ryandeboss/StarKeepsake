@@ -14,6 +14,7 @@ import type {LoadedDesign} from '../savedDesign'
 import {buildManufacturingJobPlan} from '../manufacturingJobPlan'
 import { SampleProductionOrder } from './SampleProductionOrder'
 import { OwnerRelightLab } from './OwnerRelightLab'
+import {designReviewReason,designRecoveryMessage,needsOrderAttention,SHARED_ETSY_LISTING_ID} from '../etsyOrderReview'
 
 type Receipt = {
   shop_id: number
@@ -89,9 +90,9 @@ function orderState(receipt: Receipt, items: Item[], jobs: Job[]) {
   const pay = receiptStatus(receipt)
   if (pay !== 'Paid') return pay
   const lines = items.filter(x => x.receipt_id === receipt.receipt_id)
-  if (!lines.length || lines.some(x => x.match_state !== 'matched')) return 'Review design'
+  if (!lines.length || lines.some(x => x.match_state !== 'matched'||x.quantity!==1||x.listing_id!==SHARED_ETSY_LISTING_ID)) return 'Review design'
   const relatedJobs = jobs.filter(x => x.receipt_id === receipt.receipt_id)
-  if (!relatedJobs.length) return 'Review design'
+  if (!relatedJobs.length || lines.some(item=>!relatedJobs.some(job=>job.transaction_id===item.transaction_id&&job.design_id===item.design_id))) return 'Review design'
   if (relatedJobs.some(x => x.status === 'hold')) return 'On hold'
   if (relatedJobs.every(x => x.status === 'complete')) return 'Complete'
   return 'Ready for review'
@@ -131,7 +132,7 @@ export function ProductionDashboardPage() {
   const [activeTab,setActiveTab]=useState<StudioTab>('orders')
   const [shoppingQueueOpen,setShoppingQueueOpen]=useState(false)
   const [focusMaterials,setFocusMaterials]=useState(false)
-  const [orderKind,setOrderKind]=useState<'all'|'test'|'etsy'>('all')
+  const [orderKind,setOrderKind]=useState<'all'|'test'|'etsy'|'attention'>('all')
   const [orderSearch,setOrderSearch]=useState('')
   const [orderModule,setOrderModule]=useState<OrderModule|null>(null)
   const [orderTransaction,setOrderTransaction]=useState<number|null>(null)
@@ -152,7 +153,7 @@ export function ProductionDashboardPage() {
       jobs: data.jobs.filter(x => x.receipt_id === receipt.receipt_id),
       state: orderState(receipt, data.items, data.jobs)
     })).filter(row => {
-      if (filter === 'review') return ['Review design','Refund review','Not paid','On hold'].includes(row.state)
+      if (filter === 'review') return needsOrderAttention(row.state)
       if (filter === 'ready') return row.state === 'Ready for review'
       if (filter === 'canceled') return row.state === 'Canceled'
       return true
@@ -175,7 +176,7 @@ export function ProductionDashboardPage() {
         r.receipt_id===job.receipt_id&&receiptStatus(r)==='Paid')
       const item=data.items.find(x=>x.shop_id===job.shop_id&&
         x.receipt_id===job.receipt_id&&x.transaction_id===job.transaction_id&&
-        x.match_state==='matched'&&x.quantity===1&&x.design_id===job.design_id)
+        x.match_state==='matched'&&x.quantity===1&&x.listing_id===SHARED_ETSY_LISTING_ID&&x.design_id===job.design_id)
       return receipt&&item?[{receipt,item,job}]:[]
     }).sort((a,b)=>(b.receipt.created_at_etsy??'').localeCompare(
       a.receipt.created_at_etsy??''))
@@ -188,8 +189,8 @@ export function ProductionDashboardPage() {
   const matchedItems=selectedRow?.items.filter(item=>{
     const job=selectedRow.jobs.find(row=>row.transaction_id===item.transaction_id)
     return receiptStatus(selectedRow.receipt)==='Paid'&&
-      item.match_state==='matched'&&item.quantity===1&&Boolean(item.design_id)&&
-      job?.design_id===item.design_id
+      item.match_state==='matched'&&item.quantity===1&&item.listing_id===SHARED_ETSY_LISTING_ID&&Boolean(item.design_id)&&
+      job?.design_id===item.design_id&&job.status!=='hold'
   })??[]
   const chosenItem=matchedItems.find(item=>item.transaction_id===orderTransaction)
     ??matchedItems[0]??null
@@ -213,7 +214,7 @@ export function ProductionDashboardPage() {
       (Date.parse(b.date||'')||0)-(Date.parse(a.date||'')||0))
   },[testOrders,data,savedDesigns])
   const filteredOrderCards=orderCards.filter(card=>
-    (orderKind==='all'||card.kind===orderKind)&&
+    (orderKind==='all'||card.kind===orderKind||(orderKind==='attention'&&card.kind==='etsy'&&needsOrderAttention(card.status)))&&
     [card.id,card.title,card.finish,card.status,
       String(card.receiptId||'')].join(' ').toLowerCase().includes(orderSearch.toLowerCase().trim())
   )
@@ -221,8 +222,7 @@ export function ProductionDashboardPage() {
 
   const paidCount = data?.receipts.filter(r => receiptStatus(r) === 'Paid').length ?? 0
   const reviewCount = data?.receipts.filter(r =>
-    ['Review design','Refund review','Not paid','On hold'].includes(
-      orderState(r, data.items, data.jobs))).length ?? 0
+    needsOrderAttention(orderState(r, data.items, data.jobs))).length ?? 0
 
   async function load(adminKey: string) {
     const view = await api<Dashboard>('/api/admin/production/orders', adminKey)
@@ -466,7 +466,7 @@ export function ProductionDashboardPage() {
         </nav>
         {activeTab==='orders'&&<section className="studio-orders" aria-label="Order workspace">
           {!ordersSelected?<><header className="studio-section-head">
-            <div><h2>Orders</h2></div>
+            <div><h2>Orders</h2><p>{reviewCount} Etsy order{reviewCount===1?'':'s'} need attention</p></div>
             <button type="button" className="studio-light-button"
               disabled={busy} onClick={()=>void refresh(false)}>
               {busy?'Refreshing…':'Refresh orders'}</button>
@@ -475,7 +475,7 @@ export function ProductionDashboardPage() {
           {failure&&<p className="production-error" role="alert">{failure}</p>}
           <div className="studio-orders-toolbar">
             <div className="studio-order-filters" role="group" aria-label="Order type">
-              {([['all','All'],['test','Tests'],['etsy','Etsy']] as const)
+              {([['all','All'],['test','Tests'],['etsy','Etsy'],['attention','Needs attention']] as const)
                 .map(([id,label])=><button key={id} type="button"
                   aria-pressed={orderKind===id} onClick={()=>setOrderKind(id)}>{label}</button>)}
             </div>
@@ -497,7 +497,7 @@ export function ProductionDashboardPage() {
                 }}>
                 <span className="studio-order-card-top">
                   <span className={'studio-order-chip studio-order-chip-'+card.kind}>
-                    {card.kind==='test'?'TEST · UNPAID':'ETSY'}</span>
+                    {card.kind==='test'?'TEST · UNPAID':needsOrderAttention(card.status)?'ETSY · NEEDS ATTENTION':'ETSY'}</span>
                   <span className="studio-order-arrow" aria-hidden="true">↗</span>
                 </span>
                 <strong>{card.id}</strong>
@@ -559,16 +559,24 @@ export function ProductionDashboardPage() {
                     value={item.transaction_id}>{item.title} · #{item.transaction_id}</option>)}
                 </select>
               </label>}
-              {!chosenItem&&<div className="studio-order-not-ready">
-                <strong>Manufacturing files unavailable until this item is verified.</strong>
-                <p>This receipt may be unpaid, canceled, refunded, multi-item, or missing
-                  the customer's text Design ID. Review it in Operations before building
-                  or purchasing parts.</p>
+              {selectedRow.state!=='Ready for review'&&selectedRow.state!=='Complete'&&<div className="studio-order-not-ready">
+                <strong>Needs attention · do not manufacture</strong>
+                <p>Check the Etsy receipt and resolve all holds before building or purchasing parts.</p>
+                {selectedRow.items.map(item=><p key={item.transaction_id}>
+                  #{item.transaction_id} · {designReviewReason(item.match_state,item.quantity,item.listing_id,
+                    selectedRow.jobs.find(job=>job.transaction_id===item.transaction_id)?.status)}
+                </p>)}
+                {receiptStatus(selectedRow.receipt)==='Paid'&&selectedRow.items.some(item=>item.listing_id===SHARED_ETSY_LISTING_ID&&['missing','invalid','ambiguous','design_not_found'].includes(item.match_state))&&
+                  <details className="studio-recovery-message"><summary>Message buyer about their Design ID</summary>
+                    <textarea readOnly aria-label="Suggested Etsy message" value={designRecoveryMessage(selectedRow.receipt.receipt_id)} rows={6}/>
+                    <p>Copy this message and send it manually through Etsy Messages. Confirm the design belongs to the buyer; never substitute a guessed ID. A corrected ID needs an authorized re-match before production.</p>
+                  </details>}
+                <a className="studio-light-button" href="https://www.etsy.com/your/orders/sold" target="_blank" rel="noopener noreferrer">Open Etsy orders ↗</a>
                 <button type="button" className="studio-light-button"
                   onClick={()=>setActiveTab('operations')}>Review Etsy receipt ↗</button>
               </div>}
             </>}
-            {(selectedTestOrder||chosenItem)&&<>
+            {(selectedTestOrder||(chosenItem&&['Ready for review','Complete'].includes(selectedRow?.state??'')))&&<>
               <div className="studio-module-grid">
                 {([
                   ['parts','Parts & supplies','package'],
@@ -830,8 +838,8 @@ export function ProductionDashboardPage() {
             const job = selectedRow.jobs.find(x => x.transaction_id === item.transaction_id)
             const design = savedDesigns.find(x=>x.designId===item.design_id)
             const eligible = receiptStatus(selectedRow.receipt)==='Paid' &&
-              item.match_state==='matched'&&item.quantity===1&&Boolean(job)&&
-              job?.status!=='hold'&&job?.status!=='complete'
+              item.match_state==='matched'&&item.quantity===1&&item.listing_id===SHARED_ETSY_LISTING_ID&&Boolean(job)&&
+              job?.design_id===item.design_id&&job?.status!=='hold'&&job?.status!=='complete'&&selectedRow.state==='Ready for review'
             const bom=eligible?materialsForProductionJob(materials,
               selectedRow.receipt.shop_id,selectedRow.receipt.receipt_id,item.transaction_id):null
             return <article key={item.transaction_id} className="production-item production-item-with-parts">
@@ -848,14 +856,15 @@ export function ProductionDashboardPage() {
                 {!eligible&&<small>Do not purchase materials for this item until it has
                   a verified paid, matched, active production job.</small>}
                 {receiptStatus(selectedRow.receipt)==='Paid'&&item.match_state!=='matched'&&
-                  <small>Etsy file uploads are visual references, not automatic Design ID
-                    matches. Ask the buyer to provide their SK Design ID in Etsy's
-                    text personalization and review the unmatched order before building.</small>}
-                {eligible&&<small>Match the saved frame finish to the variation the buyer
-                  selected on Etsy before preparing this physical order.</small>}
+                  <small>{designReviewReason(item.match_state,item.quantity,item.listing_id,job?.status)}.
+                    Contact the buyer manually if the ID is missing or incorrect. Do not manufacture
+                    until an authorized re-match has been verified.</small>}
+                {eligible&&<small>Use the frame finish stored in the saved Design ID. Etsy does not
+                  require a separate frame selection. Confirm the design with the buyer before building.</small>}
               </div>
               {receiptStatus(selectedRow.receipt)==='Paid'&&
-                item.match_state==='matched'&&item.quantity===1&&Boolean(job)&&
+                item.match_state==='matched'&&item.quantity===1&&item.listing_id===SHARED_ETSY_LISTING_ID&&Boolean(job)&&
+                job?.status!=='hold'&&['Ready for review','Complete'].includes(selectedRow.state)&&
                 item.design_id===job?.design_id&&item.design_id&&
                 <OwnerProductionFiles key={item.transaction_id} adminKey={key}
                   receiptId={selectedRow.receipt.receipt_id}

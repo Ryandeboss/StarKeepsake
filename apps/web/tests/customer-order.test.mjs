@@ -26,7 +26,7 @@ test('order manifest is unpaid, with source and canonical mm geometry',()=>{
   assert.equal(m.design.physicalArtwork.units,'mm')
   assert.equal(m.design.customText.value,'Our first night')
   assert.equal(m.preferences.finish,'walnut')
-  assert.ok(orderPersonalization(m).includes('Frame: walnut'))
+  assert.equal(orderPersonalization(m),'SK-1234567890AB')
   assert.equal(m.expectedFiles[0],'order-sheet.png')
   for(const v of PRINT_VARIANTS){
     assert.ok(m.expectedFiles.includes(v.artwork))

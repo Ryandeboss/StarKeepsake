@@ -12,7 +12,7 @@ export type EtsyListingConfig={
 export type EtsyListingChoice={
   url:string
   source:'finish'|'shared'
-  requiresFinishSelection:boolean
+  requiresFinishSelection:false
   finish:PhysicalFinish
 }
 const ID=/^SK-[0-9A-F]{16}$/
@@ -32,10 +32,11 @@ export function etsyListingForFinish(
   finish:string,settings:EtsyListingConfig
 ):EtsyListingChoice|null{
   if(finish!=='walnut'&&finish!=='ebony')return null
-  const direct=trustedEtsyListing(settings[finish])
-  if(direct)return {url:direct,source:'finish',requiresFinishSelection:false,finish}
+  // Shared Design-ID-only listing takes precedence over older finish-specific links.
   const shared=trustedEtsyListing(settings.shared)
-  return shared?{url:shared,source:'shared',requiresFinishSelection:true,finish}:null
+  if(shared)return {url:shared,source:'shared',requiresFinishSelection:false,finish}
+  const direct=trustedEtsyListing(settings[finish])
+  return direct?{url:direct,source:'finish',requiresFinishSelection:false,finish}:null
 }
 export function canContinueToEtsy(input:{
   designSaved:boolean
